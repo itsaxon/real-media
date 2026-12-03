@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Terms &amp; Policies · REAL MEDIA</title>
+  <meta name="description" content="Terms of use, content and age, disclaimer, privacy, copyright and affiliate links for REAL MEDIA.">
+  <meta name="theme-color" content="#111110">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css">
+  <style>
+    :root {
+      --paper: #111110; --sunk: #1a1a19; --line: #2a2a28; --line-2: #3d3d3b;
+      --fg: #ececea; --fg-2: #9b9b98; --fg-3: #636360;
+      --sans: "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      --pad: clamp(16px, 3.4vw, 64px);
+      color-scheme: dark;
+    }
+    :root:lang(ja) { --sans: "Inter", "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; }
+    :root:lang(zh-Hans) { --sans: "Inter", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { background: var(--paper); -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
+    body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--fg); font: 400 15px/1.75 var(--sans); }
+    a { color: inherit; }
+    .doc { display: none; }
+    html[data-lang="en"] .doc[data-l="en"], html[data-lang="ja"] .doc[data-l="ja"], html[data-lang="zh"] .doc[data-l="zh"] { display: block; }
+
+    .bar {
+      position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+      height: 56px; padding: 0 var(--pad); background: rgba(17,17,16,.88); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .bar__home { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 700 13px/1 var(--sans); letter-spacing: .14em; }
+    .bar__home span { font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--fg-3); text-transform: none; transition: color .2s; }
+    .bar__home:hover span { color: var(--fg-2); }
+    .bar__lang { display: flex; gap: 2px; }
+    .bar__lang button {
+      height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+      font: 700 12px/1 var(--sans); letter-spacing: .06em; color: var(--fg-3); transition: color .2s, background .2s;
+    }
+    .bar__lang button:hover { color: var(--fg); }
+    .bar__lang button[aria-pressed="true"] { color: var(--fg); background: var(--sunk); }
+
+    .head { padding: 72px var(--pad) 40px; border-bottom: 2px solid var(--fg); margin: 0 var(--pad); padding-left: 0; padding-right: 0; }
+    .head__meta { display: flex; gap: 24px; margin: 0 0 18px; font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+    h1 { margin: 0; font-size: clamp(36px, 5vw, 64px); line-height: 1.05; font-weight: 700; letter-spacing: -.02em; }
+
+    .cols { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 clamp(32px, 6vw, 112px); margin: 0 var(--pad); }
+    .toc { position: sticky; top: 56px; align-self: start; padding: 32px 0; }
+    .toc p { margin: 0 0 14px; font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc a { display: flex; gap: 12px; padding: 6px 0; text-decoration: none; font-size: 13px; line-height: 1.4; color: var(--fg-2); transition: color .2s; }
+    .toc a span { font: 400 11px/1.9 var(--mono); color: var(--fg-3); }
+    .toc a:hover, .toc a.is-here { color: var(--fg); }
+
+    .secs { max-width: 720px; padding-bottom: 40px; }
+    .sec { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 32px 0 36px; border-bottom: 1px solid var(--line); }
+    .sec:last-child { border-bottom: 0; }
+    .sec__no { font: 400 11px/2.6 var(--mono); color: var(--fg-3); }
+    .sec h2 { margin: 0 0 14px; font-size: 20px; line-height: 1.4; font-weight: 600; letter-spacing: -.005em; }
+    .sec p { margin: 0 0 12px; color: var(--fg-2); }
+    .sec ul { list-style: none; margin: 0; padding: 0; }
+    .sec li { position: relative; padding-left: 22px; margin: 0 0 10px; color: var(--fg-2); }
+    .sec li::before { content: "—"; position: absolute; left: 0; color: var(--fg-3); font-family: var(--mono); }
+    .sec li a { color: var(--fg); text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+    .sec li a:hover { text-decoration-color: var(--fg); }
+
+    .foot {
+      display: flex; justify-content: space-between; gap: 16px; margin: 80px var(--pad) 0; padding: 16px 0 32px;
+      border-top: 2px solid var(--fg); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fg-2);
+    }
+    .foot a { text-decoration: none; text-transform: none; letter-spacing: .02em; font-family: var(--mono); font-weight: 400; }
+    .foot a:hover { color: var(--fg); }
+
+    @media (max-width: 860px) {
+      .cols { grid-template-columns: 1fr; }
+      .toc { position: static; padding: 24px 0 8px; border-bottom: 1px solid var(--line); }
+      .head { padding-top: 48px; }
+      .foot { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a class="bar__home" href="index.html">REAL MEDIA <span data-back>← Back to the site</span></a>
+    <div class="bar__lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" lang="en">EN</button>
+      <button type="button" data-lang="ja" lang="ja">日本語</button>
+      <button type="button" data-lang="zh" lang="zh-Hans">中文</button>
+    </div>
+  </div>
+  <main>
+    <div class="doc" data-l="en" lang="en"><header class="head"><p class="head__meta"><span>Effective 3 November 2026</span><span>Operated by REAL MEDIA</span></p><h1>Terms &amp; Policies</h1></header><div class="cols"><nav class="toc" aria-label="Contents"><p>Contents</p><ol><li><a href="#terms"><span>01</span>Terms of Use</a></li><li><a href="#content"><span>02</span>Content &amp; Age</a></li><li><a href="#disclaimer"><span>03</span>Disclaimer</a></li><li><a href="#privacy"><span>04</span>Privacy Policy</a></li><li><a href="#copyright"><span>05</span>Copyright &amp; Removal</a></li><li><a href="#affiliate"><span>06</span>Affiliate Links</a></li><li><a href="#contact"><span>07</span>Changes, Law &amp; Contact</a></li></ol></nav><div class="secs"><section class="sec" id="terms-en" data-sec="terms" aria-labelledby="terms-en-h"><div class="sec__no">01</div><div class="sec__body"><h2 id="terms-en-h">Terms of Use</h2><p>REAL MEDIA (realmedia.com, “the site”) shows AI-generated images together with the prompts used to make them. By using the site you agree to these terms. If you don’t agree, please don’t use it.</p><ul><li>You can copy the prompts for free and use them for your own image generation, personal or commercial.</li><li>You may not resell the site’s images, design or curated collection, republish them as a set, or present them as your own work.</li><li>Don’t scrape the site in bulk with automated tools, and don’t interfere with how it runs.</li><li>Don’t use the prompts to make anything illegal, anything that infringes someone else’s rights, or any sexual content involving minors.</li><li>We may change, pause or remove any content or feature at any time without notice.</li></ul></div></section><section class="sec" id="content-en" data-sec="content" aria-labelledby="content-en-h"><div class="sec__no">02</div><div class="sec__body"><h2 id="content-en-h">Content &amp; Age</h2><ul><li>Every image on the site is generated by AI. The people in them are fictional adults, not real people. Any resemblance is coincidental.</li><li>Some images are sexually suggestive. They appear only in the NSFW category and never under All. Before that category opens, you’ll be asked to confirm you are 18 or older.</li><li>If you are under 18, or such content isn’t allowed where you live, don’t open the NSFW category.</li><li>We don’t publish sexual content involving minors. If you see an image that looks wrong, contact us and we’ll deal with it quickly.</li></ul></div></section><section class="sec" id="disclaimer-en" data-sec="disclaimer" aria-labelledby="disclaimer-en-h"><div class="sec__no">03</div><div class="sec__body"><h2 id="disclaimer-en-h">Disclaimer</h2><ul><li>Everything here is provided as is, for reference and inspiration. The same prompt won’t always give the same image: results depend on the model, its version, the settings and chance.</li><li>All images are made with closed-source models from third-party companies; the model is named on each work. We don’t train or run these models. Content review and safety filtering at generation time are handled by each model’s company under its own policies, and questions about a model’s output, training data or related rights fall under that company’s terms. What we do is choose which images are published here, and we remove any that turn out to be a problem.</li><li>Model and tool details are correct as of publication. Third-party services may change afterwards.</li><li>Third-party sites and services we link to (such as X, Yir and Higgsfield) are run by their own operators. Check their terms and prices before using them. Payments, accounts and data on those services are not our responsibility.</li><li>To the extent the law allows, we are not liable for any loss that comes from using the site or from being unable to use it.</li></ul></div></section><section class="sec" id="privacy-en" data-sec="privacy" aria-labelledby="privacy-en-h"><div class="sec__no">04</div><div class="sec__body"><h2 id="privacy-en-h">Privacy Policy</h2><p>There is no sign-up, no account and no ad tracking. This is everything we record or handle:</p><ul><li>This site is a static front end with no server-side tracking: pages opened and prompts copied are not recorded or transmitted anywhere.</li><li>There is no analytics service and no cookie. Nothing is sent to Cloudflare, Google or any other third party by this page.</li><li>Your browser’s local storage: your language, layout choice and age confirmation. They stay in your browser and are never sent to us. Clearing your browser data removes them.</li><li>Fonts and images are served from the same local folder as the page. No third-party font or media host is contacted.</li><li>If you email us, we receive your address and your message and use them only to reply.</li><li>We don’t sell any data.</li></ul></div></section><section class="sec" id="copyright-en" data-sec="copyright" aria-labelledby="copyright-en-h"><div class="sec__no">05</div><div class="sec__body"><h2 id="copyright-en-h">Copyright &amp; Removal</h2><ul><li>If you think an image or prompt on the site infringes your rights (your likeness, your work, a trademark), or you’d like something taken down, email us with the work number or link and the reason. Once we’ve checked, we’ll remove or change it promptly.</li><li>When we prepare prompts for the site, we remove the names of real people.</li></ul></div></section><section class="sec" id="affiliate-en" data-sec="affiliate" aria-labelledby="affiliate-en-h"><div class="sec__no">06</div><div class="sec__body"><h2 id="affiliate-en-h">Affiliate Links</h2><ul><li>Some links on the site are affiliate links (links to Yir and Higgsfield, for example). If you sign up or pay through one, the site may earn a commission.</li></ul></div></section><section class="sec" id="contact-en" data-sec="contact" aria-labelledby="contact-en-h"><div class="sec__no">07</div><div class="sec__body"><h2 id="contact-en-h">Changes, Law &amp; Contact</h2><ul><li>We may update this page. Changes are posted here with a new effective date. If you keep using the site after an update, you accept the new version.</li><li>These terms are governed by the laws of Japan. The Tokyo District Court has exclusive jurisdiction in the first instance over any dispute about the site.</li><li>This page comes in English, Japanese and Chinese. If they differ, the Japanese version prevails.</li><li>Contact: <a href="mailto:contact@realmedia.com">contact@realmedia.com</a></li></ul></div></section></div></div></div>
+    <div class="doc" data-l="ja" lang="ja"><header class="head"><p class="head__meta"><span>施行日 2026年11月3日</span><span>運営者 REAL MEDIA</span></p><h1>規約とポリシー</h1></header><div class="cols"><nav class="toc" aria-label="目次"><p>目次</p><ol><li><a href="#terms"><span>01</span>利用規約</a></li><li><a href="#content"><span>02</span>コンテンツと年齢</a></li><li><a href="#disclaimer"><span>03</span>免責事項</a></li><li><a href="#privacy"><span>04</span>プライバシーポリシー</a></li><li><a href="#copyright"><span>05</span>著作権と削除依頼</a></li><li><a href="#affiliate"><span>06</span>アフィリエイトリンク（広告）</a></li><li><a href="#contact"><span>07</span>変更・準拠法・お問い合わせ</a></li></ol></nav><div class="secs"><section class="sec" id="terms-ja" data-sec="terms" aria-labelledby="terms-ja-h"><div class="sec__no">01</div><div class="sec__body"><h2 id="terms-ja-h">利用規約</h2><p>REAL MEDIA（realmedia.com、以下「本サイト」）は、AIで生成した画像と、その生成に使ったプロンプトを掲載しています。本サイトを利用した時点で、本規約に同意したものとみなします。同意いただけない場合は、ご利用をお控えください。</p><ul><li>プロンプトは無料でコピーでき、ご自身の画像生成に使えます。個人利用・商用利用を問いません。</li><li>本サイトの画像、デザイン、作品集としてのまとまりを、転売したり、まとめて再配布したり、ご自身の作品として発表したりしないでください。</li><li>自動ツールによる大量取得（スクレイピング）や、本サイトの運営を妨げる行為はおやめください。</li><li>プロンプトを使って、違法なもの、他人の権利を侵害するもの、未成年者を含む性的なものを作らないでください。</li><li>本サイトは、予告なく内容や機能を変更・停止・削除することがあります。</li></ul></div></section><section class="sec" id="content-ja" data-sec="content" aria-labelledby="content-ja-h"><div class="sec__no">02</div><div class="sec__body"><h2 id="content-ja-h">コンテンツと年齢</h2><ul><li>本サイトの画像はすべてAIで生成しています。写っている人物はすべて架空の成人で、実在の人物ではありません。似ている場合も偶然です。</li><li>一部に性的な表現を含む画像があります。これらはNSFWカテゴリーにだけ表示され、「すべて」には出ません。NSFWカテゴリーを開く前に、18歳以上であることを確認します。</li><li>18歳未満の方、またはお住まいの地域の法令で閲覧が認められていない方は、NSFWカテゴリーを開かないでください。</li><li>未成年者を含む性的なコンテンツは掲載しません。問題のある画像を見つけた場合はご連絡ください。速やかに対応します。</li></ul></div></section><section class="sec" id="disclaimer-ja" data-sec="disclaimer" aria-labelledby="disclaimer-ja-h"><div class="sec__no">03</div><div class="sec__body"><h2 id="disclaimer-ja-h">免責事項</h2><ul><li>本サイトのコンテンツは現状のまま、参考やインスピレーションのために提供しています。同じプロンプトで同じ画像ができるとは限りません。結果はモデル、バージョン、設定、偶然によって変わります。</li><li>本サイトの画像は、第三者企業が提供するクローズドソースのモデルで生成しており、使用したモデルは各作品に記載しています。本サイトはこれらのモデルの学習や運営を行っていません。生成時のコンテンツ審査や安全フィルターは、各モデルの提供企業がそれぞれのポリシーに基づいて担っています。モデルの出力、学習データ、関連する権利については、各企業の規約に従います。本サイトが担うのは掲載する画像の選定で、問題のある画像が見つかった場合は削除します。</li><li>モデル名やツールの情報は掲載時点のものです。第三者のサービスは、その後変わることがあります。</li><li>リンク先の第三者のサイトやサービス（X、Yir、Higgsfieldなど）は、それぞれの運営者が管理しています。ご利用前に各サービスの規約と料金をご確認ください。それらのサービスでの支払い、アカウント、データについて、本サイトは責任を負いません。</li><li>法令で認められる範囲で、本サイトの利用または利用できなかったことにより生じた損害について、本サイトは責任を負いません。</li></ul></div></section><section class="sec" id="privacy-ja" data-sec="privacy" aria-labelledby="privacy-ja-h"><div class="sec__no">04</div><div class="sec__body"><h2 id="privacy-ja-h">プライバシーポリシー</h2><p>会員登録やアカウントはなく、広告のためのトラッキングもしていません。本サイトが記録・取り扱う情報は次のとおりです。</p><ul><li>本サイトは静的なフロントエンドのみで、サーバー側の計測はありません。開いたページやコピーしたプロンプトは記録されず、どこにも送信されません。</li><li>アクセス解析サービスも Cookie もありません。このページから Cloudflare、Google その他の第三者に送信されるものはありません。</li><li>ブラウザのローカルストレージ：言語、レイアウトの設定、年齢確認の結果。お使いのブラウザ内にだけ保存され、本サイトには送られません。ブラウザのデータを消去すると削除されます。</li><li>フォントと画像はページと同じローカルフォルダから配信されます。第三者のフォント・メディア配信サービスには接続しません。</li><li>メールでお問い合わせいただいた場合は、メールアドレスと内容を受け取り、返信のためだけに使います。</li><li>データを販売することはありません。</li></ul></div></section><section class="sec" id="copyright-ja" data-sec="copyright" aria-labelledby="copyright-ja-h"><div class="sec__no">05</div><div class="sec__body"><h2 id="copyright-ja-h">著作権と削除依頼</h2><ul><li>本サイトの画像やプロンプトがご自身の権利（肖像、作品、商標など）を侵害していると思われる場合や、削除をご希望の場合は、作品番号またはリンクと理由を添えてメールでご連絡ください。確認のうえ、速やかに削除または修正します。</li><li>プロンプトを掲載する際は、実在の人物の名前を削除しています。</li></ul></div></section><section class="sec" id="affiliate-ja" data-sec="affiliate" aria-labelledby="affiliate-ja-h"><div class="sec__no">06</div><div class="sec__body"><h2 id="affiliate-ja-h">アフィリエイトリンク（広告）</h2><ul><li>本サイトの一部のリンクはアフィリエイトリンクです（YirやHiggsfieldへのリンクなど）。これらのリンクから登録や支払いをされると、本サイトが紹介料を受け取ることがあります。</li></ul></div></section><section class="sec" id="contact-ja" data-sec="contact" aria-labelledby="contact-ja-h"><div class="sec__no">07</div><div class="sec__body"><h2 id="contact-ja-h">変更・準拠法・お問い合わせ</h2><ul><li>本ページの内容は更新することがあります。更新した場合はこのページに掲載し、施行日を改めます。更新後も本サイトを利用された場合は、更新後の内容に同意したものとみなします。</li><li>本規約は日本法に準拠します。本サイトに関する紛争は、東京地方裁判所を第一審の専属的合意管轄裁判所とします。</li><li>本ページには日本語・英語・中国語の版があります。内容に違いがある場合は、日本語版が優先します。</li><li>お問い合わせ：<a href="mailto:contact@realmedia.com">contact@realmedia.com</a></li></ul></div></section></div></div></div>
+    <div class="doc" data-l="zh" lang="zh-Hans"><header class="head"><p class="head__meta"><span>生效日期 2026年11月3日</span><span>运营 REAL MEDIA</span></p><h1>条款与说明</h1></header><div class="cols"><nav class="toc" aria-label="目录"><p>目录</p><ol><li><a href="#terms"><span>01</span>使用条款</a></li><li><a href="#content"><span>02</span>内容与年龄</a></li><li><a href="#disclaimer"><span>03</span>免责声明</a></li><li><a href="#privacy"><span>04</span>隐私政策</a></li><li><a href="#copyright"><span>05</span>版权与删除申请</a></li><li><a href="#affiliate"><span>06</span>推广链接</a></li><li><a href="#contact"><span>07</span>变更、适用法律与联系方式</a></li></ol></nav><div class="secs"><section class="sec" id="terms-zh" data-sec="terms" aria-labelledby="terms-zh-h"><div class="sec__no">01</div><div class="sec__body"><h2 id="terms-zh-h">使用条款</h2><p>本站 REAL MEDIA（realmedia.com，下称“本站”）展示 AI 生成的图片，以及生成这些图片所用的提示词。使用本站即表示你同意本条款；不同意的话，请不要使用。</p><ul><li>提示词可以免费复制，用在你自己的图片生成上，个人和商业用途都可以。</li><li>本站的图片、页面设计和整理好的作品集，不能转售，不能整批重新发布，也不能当成你自己的作品发表。</li><li>不要用程序批量抓取本站内容，也不要做影响本站正常运行的事。</li><li>不要用本站的提示词生成违法内容、侵犯他人权利的内容，或任何涉及未成年人的性内容。</li><li>本站可以随时修改、暂停或删除任何内容和功能，不另行通知。</li></ul></div></section><section class="sec" id="content-zh" data-sec="content" aria-labelledby="content-zh-h"><div class="sec__no">02</div><div class="sec__body"><h2 id="content-zh-h">内容与年龄</h2><ul><li>本站所有图片都由 AI 生成。画面里的人物都是虚构的成年人，不是任何真实人物。如有相似，纯属巧合。</li><li>部分图片带有性感、成人向的内容。这些图片只在 NSFW 分类里显示，不会出现在“全部”中。打开 NSFW 分类前，本站会请你确认已满 18 岁。</li><li>未满 18 岁，或你所在地区的法律不允许查看这类内容，请不要打开 NSFW 分类。</li><li>本站不发布任何涉及未成年人的性内容。看到有问题的图片，请联系我们，我们会尽快处理。</li></ul></div></section><section class="sec" id="disclaimer-zh" data-sec="disclaimer" aria-labelledby="disclaimer-zh-h"><div class="sec__no">03</div><div class="sec__body"><h2 id="disclaimer-zh-h">免责声明</h2><ul><li>本站内容按现状提供，供参考和找灵感。同一条提示词不一定能生成同样的图片，结果取决于模型、版本、参数和随机性。</li><li>本站的图片都由第三方公司提供的闭源模型生成，每个作品上都标了所用模型。本站不训练、也不运营这些模型。生成时的内容审核和安全过滤，由各模型公司按自己的政策负责；模型的输出、训练数据和相关权利问题，以各公司的条款为准。本站负责的是挑选哪些图片发布在这里，发现有问题的会删除。</li><li>作品标注的模型和工具信息以发布时为准，第三方服务之后可能会变。</li><li>本站链接到的第三方网站和服务（例如 X、Yir、Higgsfield）由各自的运营方负责。使用前请看清它们的条款和价格。你在这些服务上的付款、账户和数据问题，本站不承担责任。</li><li>在法律允许的范围内，因使用本站或无法使用本站造成的损失，本站不承担责任。</li></ul></div></section><section class="sec" id="privacy-zh" data-sec="privacy" aria-labelledby="privacy-zh-h"><div class="sec__no">04</div><div class="sec__body"><h2 id="privacy-zh-h">隐私政策</h2><p>本站不需要注册，没有账户，也不做广告追踪。我们会记录或经手的信息只有下面这些：</p><ul><li>本站只是纯前端静态页面，没有服务端统计：打开了哪些页面、复制了哪些提示词，都不会被记录或发送到任何地方。</li><li>没有访问统计服务，也没有 Cookie。这个页面不会向 Cloudflare、Google 或任何第三方发送数据。</li><li>浏览器本地存储：你的语言、布局选择和年龄确认，只保存在你自己的浏览器里，不会发给我们。清除浏览器数据就会删除。</li><li>字体和图片都与页面放在同一个本地文件夹里，不会连接第三方的字体或媒体服务。</li><li>你发邮件联系我们时，我们会收到你的邮箱地址和邮件内容，只用来回复你。</li><li>我们不出售任何数据。</li></ul></div></section><section class="sec" id="copyright-zh" data-sec="copyright" aria-labelledby="copyright-zh-h"><div class="sec__no">05</div><div class="sec__body"><h2 id="copyright-zh-h">版权与删除申请</h2><ul><li>如果你认为本站的某张图片或某条提示词侵犯了你的权利（比如肖像、作品或商标），或者想让我们删除某个内容，请发邮件给我们，写上作品编号或链接，以及理由。确认后我们会尽快删除或修改。</li><li>整理提示词时，本站会删去真实人物的姓名。</li></ul></div></section><section class="sec" id="affiliate-zh" data-sec="affiliate" aria-labelledby="affiliate-zh-h"><div class="sec__no">06</div><div class="sec__body"><h2 id="affiliate-zh-h">推广链接</h2><ul><li>本站有些链接是推广链接（例如指向 Yir 和 Higgsfield 的链接）。你通过这些链接注册或付费，本站可能会拿到佣金。</li></ul></div></section><section class="sec" id="contact-zh" data-sec="contact" aria-labelledby="contact-zh-h"><div class="sec__no">07</div><div class="sec__body"><h2 id="contact-zh-h">变更、适用法律与联系方式</h2><ul><li>本页内容可能会更新。更新后会在本页公布，并改写生效日期。更新后继续使用本站，即视为同意新的内容。</li><li>本条款适用日本法律。与本站有关的纠纷，以东京地方裁判所为第一审专属合意管辖法院。</li><li>本页有中文、英文、日文三个版本。各版本内容不一致时，以日文版为准。</li><li>联系邮箱：<a href="mailto:contact@realmedia.com">contact@realmedia.com</a></li></ul></div></section></div></div></div>
+  </main>
+  <footer class="foot"><span>© <span data-year>2026</span> REAL MEDIA // All images AI-generated</span><a href="mailto:contact@realmedia.com">contact@realmedia.com</a></footer>
+  <script>
+    (() => {
+      const LANGS = ['en', 'ja', 'zh'];
+      const HTML_LANG = { en: 'en', ja: 'ja', zh: 'zh-Hans' };
+      const BACK = { en: 'Back to the site', ja: 'サイトに戻る', zh: '返回网站' };
+      const saved = (() => { try { return JSON.parse(localStorage.getItem('realmedia.lang')); } catch (_) { return null; } })();
+      const guess = (navigator.languages || [navigator.language || 'en']).map((l) => String(l).slice(0, 2).toLowerCase()).find((l) => LANGS.includes(l));
+      const root = document.documentElement;
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      function set(l, keep) {
+        root.dataset.lang = l;
+        root.lang = HTML_LANG[l];
+        document.querySelector('[data-back]').textContent = '← ' + BACK[l];
+        document.querySelectorAll('.bar__lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+        if (keep) try { localStorage.setItem('realmedia.lang', JSON.stringify(l)); } catch (_) {}
+        mark();
+      }
+      document.querySelectorAll('.bar__lang button').forEach((b) => b.addEventListener('click', () => set(b.dataset.lang, true)));
+      document.querySelector('[data-year]').textContent = new Date().getFullYear();
+      // highlight the section being read in the contents list
+      function mark() {
+        const doc = document.querySelector('.doc[data-l="' + root.dataset.lang + '"]');
+        const secs = [...doc.querySelectorAll('.sec')];
+        let here = secs[0];
+        for (const s of secs) if (s.getBoundingClientRect().top < innerHeight * 0.35) here = s;
+        if (innerHeight + scrollY >= document.body.scrollHeight - 4) here = secs[secs.length - 1];
+        doc.querySelectorAll('.toc a').forEach((a) => a.classList.toggle('is-here', a.hash === '#' + here.dataset.sec));
+      }
+      // one id per language block, so #privacy is resolved against the visible language
+      function go(smooth) {
+        const el = location.hash && document.getElementById(location.hash.slice(1) + '-' + root.dataset.lang);
+        if (el) el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+      }
+      document.querySelectorAll('.toc a').forEach((a) => a.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        history.replaceState(null, '', a.hash);
+        go(true);
+      }));
+      addEventListener('hashchange', () => go(true));
+      addEventListener('scroll', mark, { passive: true });
+      set(LANGS.includes(saved) ? saved : guess || 'en', false);
+      go(false);
+    })();
+  </script>
+</body>
+</html>

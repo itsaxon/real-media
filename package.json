@@ -1,0 +1,13 @@
+{
+  "name": "real-media",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "REAL MEDIA — a fully client-side gallery and image viewer with dot-type animation, language switching and legal pages, with no application backend.",
+  "license": "Apache-2.0",
+  "author": "REAL MEDIA",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "start": "node serve.mjs"
+  }
+}

@@ -24,7 +24,7 @@ Open **http://127.0.0.1:4173**. Use a server rather than `file://` so the prompt
 | Area | Details |
 | --- | --- |
 | **Home** | Canvas wordmark "REAL MEDIA" set in halftone dots with cursor repulsion; three dotted "windows" with live reel and render-console previews; hover glints around each dotted frame; staggered fade-in. |
-| **Gallery** | 189 works at their original aspect ratios, masonry / justified-row layouts, three densities, category filters with animated segmented pills, reveal-from-dot-screen entrance, lazy loading, copy-prompt interaction, and back-to-top. |
+| **Gallery** | 3 works at their original aspect ratios, masonry / justified-row layouts, three densities, category filters with animated segmented pills, reveal-from-dot-screen entrance, lazy loading, copy-prompt interaction, and back-to-top. |
 | **Viewer** | Shared-element FLIP zoom, sequential previous/next navigation, dot-print work number over a ruler, model/size metadata, reference-image swap and download, folding prompt sections, copy and "Generate now", keyboard and touch navigation. |
 | **Language** | English, Japanese and Chinese, with an animated globe, sliding names, dotted underline, and a page-wide scramble wave on switch. |
 | **Age gate** | NSFW category confirmation with a censor-band wipe, dotted R18 mark, red status light, keyboard trapping, and a remembered choice in `localStorage`. |
@@ -55,10 +55,7 @@ real-media/
 ├── data.js               # site copy, partner links, price board
 ├── i18n.js               # EN / JA / ZH interface dictionary
 ├── prompts/              # EN + JA prompt translations (lazy loaded)
-├── media/
-│   ├── full/             # viewer images (WebP)
-│   ├── thumb/            # grid thumbnails (JPEG)
-│   └── refs/             # reference images for selected works
+├── media/prompt/images/  # three original JPEGs (1, 2, 4), served as-is
 ├── assets/fonts/         # local woff2 files
 └── serve.mjs             # zero-dependency static server
 ```

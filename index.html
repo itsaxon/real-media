@@ -7,6 +7,37 @@
   <meta name="description" content="AI images with their full prompts. Click to copy.">
   <meta name="theme-color" content="#111110">
   <meta name="robots" content="noindex, nofollow">
+  <script>
+    // GitHub Pages has no /api. Probe once, without blocking, and mark the document when it is absent;
+    // any status but 404 means the local proxy is there (a missing key is not a missing API).
+    (() => {
+      const root = document.documentElement;
+      let resolveReady;
+      window.REAL_MEDIA_API_READY = new Promise((resolve) => { resolveReady = resolve; });
+      let settled = false;
+      const finish = (available) => {
+        if (settled) return;
+        settled = true;
+        root.dataset.apiAvailable = available ? '1' : '0';
+        resolveReady(available);
+        if (!available) {
+          const h = location.hash;
+          if (h === '#generate' || h === '#studio' || h === '#tool' || h.startsWith('#login=')) {
+            history.replaceState({ view: 'home' }, '', location.pathname + location.search);
+          }
+        }
+      };
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => { controller.abort(); finish(false); }, 3000);
+        fetch('/api/providers', { method: 'GET', cache: 'no-store', signal: controller.signal })
+          .then((response) => { clearTimeout(timer); finish(response.status !== 404); })
+          .catch(() => { clearTimeout(timer); finish(false); });
+      } catch (_) {
+        finish(false);
+      }
+    })();
+  </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- link previews (X, iMessage, Slack...): absolute URLs on the live domain -->

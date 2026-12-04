@@ -959,6 +959,11 @@ svg { flex: none; }
 .ref__dl svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* actions: one solid call to action, then the prompt tools as plain rows like the spec list above */
 .viewer__acts { display: grid; gap: 12px; }
+/* static hosting (no local /api): the generator and prompt entry have no server to talk to */
+html[data-api-available="0"] [data-go="generate"],
+html[data-api-available="0"] a[href="#generate"],
+html[data-api-available="0"] #prompt-entry-link { display: none !important; }
+
 /* two big buttons with a halftone fading in from the right: copy in solid white, generate in ink with a green light */
 .viewer .copy--big, .act--go { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 52px; padding: 0 18px; border-radius: 6px; font: 600 13px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; }
 /* hover: the halftone floods across the whole button, a band of brighter dots scans through once and the label decodes (app.js) */

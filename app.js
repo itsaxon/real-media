@@ -1077,6 +1077,9 @@
   };
   const hrefOf = (name) => (name === 'home' ? location.pathname + location.search : `#${name}`);
 
+  // The head probe tells us whether /api exists. Without it, never mount the generator.
+  const apiReady = window.REAL_MEDIA_API_READY || Promise.resolve(true);
+
   let view = null, going = false;
   const scrollMemo = {};
   let marks = {};
@@ -1203,6 +1206,10 @@
 
   // covered: work to do while the wipe hides the screen (e.g. dropping the viewer)
   async function go(name, origin, push = true, covered) {
+    if (name === 'generate' && !(await apiReady)) {
+      history.replaceState({ view: 'home' }, '', hrefOf('home'));
+      return false;
+    }
     if (going || name === view || !VIEWS[name]) return false;
     going = true;
     scrollMemo[view] = scrollY;
@@ -2131,6 +2138,10 @@ onmessage = async (e) => {
       marks[v] = { play() { mark.play(); playNums(v); } };
     });
     const route = routeOf(location.hash);
+    if (route.view === 'generate' && !(await apiReady)) {
+      history.replaceState({ view: 'home' }, '', hrefOf('home'));
+      route.view = 'home';
+    }
     layout(false);
     // lazy images inside a hidden view never load, so only wait for them when Prompt opens first
     const first = (route.view === 'prompt' ? cells : []).filter((c) => c.img).slice(0, 8).map((c) => (c.img.complete ? null : new Promise((r) => {

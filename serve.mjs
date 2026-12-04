@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency static file server for REAL MEDIA.
- * It is only a file server: every piece of data and every interaction lives in the browser.
+ * Zero-dependency server for REAL MEDIA.
+ *
+ *   Static files:  GET/HEAD, MIME + cache behaviour unchanged.
+ *   Local proxy:   /api/* → server/api.mjs (generation providers live there).
  *
  *   node serve.mjs            -> http://127.0.0.1:4173
  *   PORT=8080 node serve.mjs  -> pick another port
+ *   HOST=0.0.0.0 node serve.mjs -> expose to the LAN (spend/rate limits apply)
+ *
+ * The proxy reads API keys only from process.env. Keys never reach the browser,
+ * logs, disk or git. See server/adapters/* for verified upstream endpoints.
  */
 import http from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleApi } from './server/api.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const PORT = Number(process.env.PORT || 4173);
@@ -48,7 +55,22 @@ function resolveRequest(url) {
   return target;
 }
 
-const server = http.createServer((req, res) => {
+function isApiRequest(url) {
+  try {
+    const pathname = new URL(url, 'http://localhost').pathname;
+    return pathname === '/api' || pathname.startsWith('/api/');
+  } catch {
+    return false;
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  // Local generation proxy (JSON only; it owns its own method/error handling).
+  if (isApiRequest(req.url)) {
+    await handleApi(req, res);
+    return;
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
     res.end('Method not allowed');
@@ -95,5 +117,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`REAL MEDIA → http://${HOST}:${PORT}`);
-  console.log('Static files only. Press Ctrl+C to stop.');
+  console.log('Static files + local /api proxy. Press Ctrl+C to stop.');
 });

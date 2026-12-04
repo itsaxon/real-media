@@ -1,0 +1,39 @@
+{
+  "_readme": "Copy to providers.local.json. Never put API keys in this file: keys are read from the envVar named here. The built-in Ark provider needs no entry. sizes[].unitPriceCny is optional (number or null): omit it to fall back to models[].unitPriceCny; built-in Ark tiers are derived from official pixel pricing. A model without sizes gets five 1K fallback cells.",
+  "providers": [
+    {
+      "id": "openai-images",
+      "label": "OpenAI Images 兼容",
+      "billing": "custom",
+      "protocol": "openai-images",
+      "baseUrl": "https://api.example.com/v1",
+      "envVar": "OPENAI_IMAGES_KEY",
+      "editable": true,
+      "models": [
+        {
+          "id": "gpt-image-1",
+          "label": "GPT Image 1",
+          "async": false,
+          "supportsNegative": false,
+          "supportsSeed": false,
+          "sizes": [
+            {
+              "ratio": "1:1",
+              "tier": "1K",
+              "width": 1024,
+              "height": 1024,
+              "unitPriceCny": null
+            },
+            {
+              "ratio": "3:2",
+              "tier": "1K",
+              "width": 1536,
+              "height": 1024
+            }
+          ],
+          "unitPriceCny": null
+        }
+      ]
+    }
+  ]
+}

@@ -61,13 +61,13 @@
         <a class="win" href="#generate" data-go="generate">
           <canvas class="win__frame" aria-hidden="true"></canvas>
           <span class="win__bar"><span class="win__no">02</span><span class="win__state">Generate // <span data-i18n="live">Live</span><i class="win__led win__led--on"></i></span></span>
-          <span class="win__view win__view--con" data-console aria-hidden="true"><span class="con"></span><span class="win__slot">02.0 // <span data-i18n="twoWays">Two ways</span></span></span>
+          <span class="win__view win__view--con" data-console aria-hidden="true"><span class="con"></span><span class="win__slot">02.0 // <span data-i18n="twoWays">Your key</span></span></span>
           <span class="win__body">
             <span class="win__name">Generate</span>
-            <span class="win__desc" data-i18n="genDesc">Make images with closed models. Here with points, or on Yir with your own API key.</span>
+            <span class="win__desc" data-i18n="genDesc">Make images with closed models, using your own API key.</span>
             <span class="win__spec">
               <span><b data-i18n="section">Section</b><span>02 // Generate</span></span>
-              <span><b data-i18n="enter">Enter</b><span data-i18n="twoWaysGo">Two ways <i>→</i></span></span>
+              <span><b data-i18n="enter">Enter</b><span data-i18n="twoWaysGo">Your key <i>→</i></span></span>
             </span>
           </span>
         </a>
@@ -112,6 +112,7 @@
           <div class="seg seg--text" id="density" role="group" aria-label="Size">
             <span class="seg__pill" aria-hidden="true"></span>
           </div>
+          <a class="entry-link mono" id="prompt-entry-link" href="#prompt-entry" data-go="prompt-entry" data-i18n="promptEntry" hidden>Prompt entry</a>
         </div>
       </div>
 
@@ -125,137 +126,229 @@
     </footer>
   </div>
 
-  <section class="view tool chooser" data-view="generate" hidden>
-    <div class="masthead__bar masthead__bar--min fade" style="--i:0">
-      <a class="back" href="#" data-go="home" aria-label="Index" data-i18n-attr="aria-label:index"><svg class="back__ico" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="9" r="1.05" style="--d:0"/><circle cx="6" cy="6" r="1.05" style="--d:1"/><circle cx="6" cy="12" r="1.05" style="--d:2"/><circle cx="9" cy="3" r="1.05" style="--d:3"/><circle cx="9" cy="15" r="1.05" style="--d:4"/><circle cx="6" cy="9" r="1.05" style="--d:5"/><circle cx="9" cy="9" r="1.05" style="--d:6"/><circle cx="12" cy="9" r="1.05" style="--d:7"/><circle cx="15" cy="9" r="1.05" style="--d:8"/></svg></a>
-    </div>
-    <h1 class="wordmark-sr">Generate</h1>
-    <canvas class="wordmark" data-word="Generate" aria-hidden="true"></canvas>
-
-    <!-- Yir is the main way, in the big window; Higgsfield and our own studio sit beside it, smaller -->
-    <nav class="pair" aria-label="Ways to generate">
-      <div class="fade pair__main" style="--i:1" data-tool-wrap="yir">
-        <a class="win" data-tool href="#" target="_blank" rel="sponsored noopener">
-          <canvas class="win__frame" aria-hidden="true"></canvas>
-          <span class="win__bar"><span class="win__no">02.1</span><span class="win__state"><span data-tool-name></span> // <span data-i18n="external">External</span><i class="win__led win__led--on"></i></span></span>
-          <!-- a price board: what one image costs on Yir next to the official price, rows rolling up one at a time -->
-          <span class="win__view board" data-board aria-hidden="true">
-            <span class="board__row board__row--head"><span data-i18n="bModel">Model</span><span>Yir</span><span data-i18n="bOfficial">Official</span><span data-i18n="bSave">Save</span></span>
-            <span class="board__rows"><span class="board__roll" data-board-rows></span></span>
-            <span class="board__foot"><span>1K // <span data-i18n="perImage">per image</span></span><span data-board-date></span></span>
-          </span>
-          <span class="win__body">
-            <span class="win__name" data-i18n="onYir">On Yir</span>
-            <span class="win__desc" data-i18n="toolDesc">Same models, up to <em>88% cheaper</em> than official prices.</span>
-            <span class="win__spec">
-              <span><b data-i18n="visit">Visit</b><span>yir.ai <i>↗</i></span></span>
-              <!-- where to make images once signed in: Yir's sidebar entry, with the same line flask it uses -->
-              <span><b data-i18n="toolWhere">Generate in</b><span class="win__where"><span data-i18n="toolSide">Sidebar</span> › <svg class="win__flask" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2"/><path d="M8.5 2h7M7 16h10"/></svg><span data-i18n="toolPlace">Playground</span></span></span>
-            </span>
-            <span class="win__fine" data-i18n="toolFine">Affiliate link</span>
-          </span>
-        </a>
+  <section class="view entry-view" id="prompt-entry" data-view="prompt-entry" hidden>
+    <header class="masthead">
+      <div class="masthead__bar masthead__bar--min fade" style="--i:0">
+        <a class="back" href="#prompt" data-go="prompt" aria-label="Back" data-i18n-attr="aria-label:index"><svg class="back__ico" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="9" r="1.05" style="--d:0"/><circle cx="6" cy="6" r="1.05" style="--d:1"/><circle cx="6" cy="12" r="1.05" style="--d:2"/><circle cx="9" cy="3" r="1.05" style="--d:3"/><circle cx="9" cy="15" r="1.05" style="--d:4"/><circle cx="6" cy="9" r="1.05" style="--d:5"/><circle cx="9" cy="9" r="1.05" style="--d:6"/><circle cx="12" cy="9" r="1.05" style="--d:7"/><circle cx="15" cy="9" r="1.05" style="--d:8"/></svg></a>
       </div>
-      <div class="fade pair__side" style="--i:2" data-tool-wrap="higgsfield">
-        <a class="win win--higgs" data-tool href="#" target="_blank" rel="sponsored noopener">
-          <canvas class="win__frame" aria-hidden="true"></canvas>
-          <span class="win__bar"><span class="win__no">02.2</span><span class="win__state"><span data-tool-name></span> // <span data-i18n="external">External</span><i class="win__led win__led--on"></i></span></span>
-          <span class="win__view win__view--empty" aria-hidden="true"><canvas class="win__num win__num--logo" data-logo="higgsfield"></canvas><span class="win__slot">02.2 // <span data-i18n="imgVideo">Image · Video</span></span></span>
-          <span class="win__body">
-            <span class="win__name" data-i18n="onHiggs">On Higgsfield</span>
-            <span class="win__desc" data-i18n="higgsDesc">Image and video models, all in one app.</span>
-            <span class="win__spec">
-              <span><b data-i18n="visit">Visit</b><span>higgsfield.ai <i>↗</i></span></span>
-            </span>
-            <span class="win__fine" data-i18n="toolFine">Affiliate link</span>
-          </span>
-        </a>
+      <div class="entry-heading fade" style="--i:1">
+        <span class="entry-kicker mono" aria-hidden="true">02.8 //</span>
+        <h1 class="entry-title" data-i18n="promptEntry">Prompt entry</h1>
+        <p class="entry-desc" data-i18n="promptEntryDesc">Paste raw text for one of the five works, format it, then save it to this machine.</p>
       </div>
-      <div class="fade pair__side" style="--i:3">
-        <a class="win" href="#studio" data-go="studio">
-          <canvas class="win__frame" aria-hidden="true"></canvas>
-          <span class="win__bar"><span class="win__no">02.3</span><span class="win__state"><span data-i18n="here">Here</span> // <span data-i18n="live">Live</span><i class="win__led win__led--on"></i></span></span>
-          <span class="win__view win__view--con" data-console aria-hidden="true"><span class="con"></span><span class="win__slot">02.3 // <span data-i18n="points">Points</span></span></span>
-          <span class="win__body">
-            <span class="win__name" data-i18n="onHere">On REAL MEDIA</span>
-            <span class="win__desc" data-i18n="hereDesc">No API key, no foreign card. Top up and go.</span>
-            <span class="win__spec">
-              <span><b data-i18n="enter">Enter</b><span data-i18n="startGo">Start <i>→</i></span></span>
-            </span>
-          </span>
-        </a>
-      </div>
-    </nav>
-
-    <footer class="foot fade" style="--i:4">
-      <span data-i18n="foot">© <span data-year></span> <span data-site-name></span> // All images AI-generated</span>
-      <a class="foot__link" data-x href="#" target="_blank" rel="noopener" data-i18n="follow">Follow <span data-handle></span> on X ↗</a>
-      <a class="foot__legal" href="legal.html" data-i18n="legal">Terms &amp; Privacy</a>
-    </footer>
+    </header>
+    <main class="entry-main">
+      <p class="entry-hint mono" data-i18n="promptEntryHint">Format only changes labels, order, spacing and Markdown marks. The body text is not rewritten.</p>
+      <p class="entry-unavailable" id="prompt-entry-unavailable" data-i18n="promptEntryUnavailable" hidden>The local prompt entry is closed.</p>
+      <div class="entry-list" id="prompt-entry-list"></div>
+    </main>
   </section>
 
-  <section class="view tool" data-view="studio" hidden>
-    <div class="masthead__bar masthead__bar--min fade" style="--i:0">
-      <a class="back" href="#generate" data-go="generate" aria-label="Back" data-i18n-attr="aria-label:back"><svg class="back__ico" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="9" r="1.05" style="--d:0"/><circle cx="6" cy="6" r="1.05" style="--d:1"/><circle cx="6" cy="12" r="1.05" style="--d:2"/><circle cx="9" cy="3" r="1.05" style="--d:3"/><circle cx="9" cy="15" r="1.05" style="--d:4"/><circle cx="6" cy="9" r="1.05" style="--d:5"/><circle cx="9" cy="9" r="1.05" style="--d:6"/><circle cx="12" cy="9" r="1.05" style="--d:7"/><circle cx="15" cy="9" r="1.05" style="--d:8"/></svg></a>
-    </div>
+  <section class="view gen-view" data-view="generate" hidden>
     <h1 class="wordmark-sr">Generate</h1>
-    <canvas class="wordmark" data-word="Generate" aria-hidden="true"></canvas>
+    <section class="gen-sheet" id="gen-sheet" aria-label="Contact sheet" data-i18n-attr="aria-label:genSheet">
+          <article class="gen-cell gen-cell--live" data-gen-cell data-cell-index="0" data-state="empty" aria-label="G-001">
+            <span class="gen-cell__no mono" aria-hidden="true">G-001</span>
+            <div class="gen-cell__running">
+              <span class="gen-cell__elapsed mono" id="gen-elapsed">0:00</span>
+              <progress class="gen-progress" id="gen-progress" max="1" value="0" aria-label="Render progress" data-i18n-attr="aria-label:genProgress"></progress>
+              <button class="gen-cancel" id="gen-cancel" type="button" data-i18n="genCancel">Cancel</button>
+            </div>
+            <div class="gen-cell__error" id="gen-error">
+              <i class="gen-error__led" aria-hidden="true"></i>
+              <p class="gen-error__msg" id="gen-error-msg" data-i18n="errProvider">The provider returned an error. Try again.</p>
+              <button class="gen-retry" id="gen-retry" type="button" data-i18n="genRetry">Retry</button>
+            </div>
+            <div class="gen-cell__done"><img class="gen-cell__img" alt="" draggable="false"></div>
+            <button class="gen-cell__del" type="button" data-gen-del aria-label="Delete" data-i18n-attr="aria-label:genDelete"><span aria-hidden="true">×</span></button>
+          </article>
+          <article class="gen-cell" data-gen-cell data-cell-index="1" data-state="empty" aria-label="G-002"><span class="gen-cell__no mono" aria-hidden="true">G-002</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="2" data-state="empty" aria-label="G-003"><span class="gen-cell__no mono" aria-hidden="true">G-003</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="3" data-state="empty" aria-label="G-004"><span class="gen-cell__no mono" aria-hidden="true">G-004</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="4" data-state="empty" aria-label="G-005"><span class="gen-cell__no mono" aria-hidden="true">G-005</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="5" data-state="empty" aria-label="G-006"><span class="gen-cell__no mono" aria-hidden="true">G-006</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="6" data-state="empty" aria-label="G-007"><span class="gen-cell__no mono" aria-hidden="true">G-007</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="7" data-state="empty" aria-label="G-008"><span class="gen-cell__no mono" aria-hidden="true">G-008</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="8" data-state="empty" aria-label="G-009"><span class="gen-cell__no mono" aria-hidden="true">G-009</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="9" data-state="empty" aria-label="G-010"><span class="gen-cell__no mono" aria-hidden="true">G-010</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="10" data-state="empty" aria-label="G-011"><span class="gen-cell__no mono" aria-hidden="true">G-011</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="11" data-state="empty" aria-label="G-012"><span class="gen-cell__no mono" aria-hidden="true">G-012</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="12" data-state="empty" aria-label="G-013"><span class="gen-cell__no mono" aria-hidden="true">G-013</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="13" data-state="empty" aria-label="G-014"><span class="gen-cell__no mono" aria-hidden="true">G-014</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="14" data-state="empty" aria-label="G-015"><span class="gen-cell__no mono" aria-hidden="true">G-015</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="15" data-state="empty" aria-label="G-016"><span class="gen-cell__no mono" aria-hidden="true">G-016</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="16" data-state="empty" aria-label="G-017"><span class="gen-cell__no mono" aria-hidden="true">G-017</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="17" data-state="empty" aria-label="G-018"><span class="gen-cell__no mono" aria-hidden="true">G-018</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="18" data-state="empty" aria-label="G-019"><span class="gen-cell__no mono" aria-hidden="true">G-019</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="19" data-state="empty" aria-label="G-020"><span class="gen-cell__no mono" aria-hidden="true">G-020</span></article>
+          <article class="gen-cell" data-gen-cell data-cell-index="20" data-state="empty" aria-label="G-021"><span class="gen-cell__no mono" aria-hidden="true">G-021</span></article>
+    </section>
 
-    <div class="soon__body fade" style="--i:1">
-      <div>
-        <p class="soon__lead" data-i18n="lead">Make an image. Pay per image.</p>
-        <p class="tool__intro" data-i18n="studioIntro">Closed models from OpenAI, Google, ByteDance, xAI and Recraft. Each image costs a fixed number of points. If the model declines your prompt or the job fails, the points come back.</p>
+    <section class="gen-composer" id="gen-composer" aria-label="Prompt composer" data-i18n-attr="aria-label:genComposerAria">
+      <div class="gen-grip" id="gen-grip" role="separator" aria-orientation="horizontal" aria-controls="gen-prompt" tabindex="0" aria-label="Resize prompt area" data-i18n-attr="aria-label:genGripAria"><span class="gen-grip__dots" aria-hidden="true"></span></div>
+      <div class="gen-composer__prompt">
+        <span class="gen-promptmark mono" aria-hidden="true">&gt;</span>
+        <textarea class="gen-prompt" id="gen-prompt" rows="4" maxlength="8000" spellcheck="false" placeholder="Describe the image you want…" aria-label="Prompt" data-i18n-attr="aria-label:genPrompt,placeholder:genPromptPh"></textarea>
       </div>
-      <dl class="spec">
-        <div><dt data-i18n="account">Account</dt><dd class="tool__who" id="t-who"><button class="tool__barbtn" type="button" data-signin data-i18n="signIn">Sign in</button></dd></div>
-        <div><dt data-i18n="balance">Balance</dt><dd class="mono"><span id="t-balance">—</span> <span data-i18n="ptsUnit">pts</span></dd></div>
-        <div><dt data-i18n="expires">Expires</dt><dd class="mono" id="t-expiry">—</dd></div>
-        <div><dt data-i18n="points">Points</dt><dd class="mono"><a class="tool__link" href="#t-packs" data-scroll="t-packs" data-i18n="buyPointsGo">Buy points <i>→</i></a></dd></div>
-      </dl>
+      <div class="gen-composer__meta">
+        <div class="gen-tools">
+          <button class="gen-tool" id="gen-prompt-paste" type="button" data-i18n="genPaste">Paste</button>
+          <button class="gen-tool" id="gen-prompt-clear" type="button" data-i18n="genClearPrompt">Clear</button>
+          <button class="gen-tool" id="gen-prompt-from-work" type="button" data-i18n="genFromWork">From a work</button>
+        </div>
+        <span class="gen-counttext mono" id="gen-prompt-count">0 / 8000</span>
+      </div>
+      <div class="gen-composer__params">
+        <details class="gen-chip gen-model" id="gen-model-chip" aria-label="Model" data-i18n-attr="aria-label:genModel">
+          <summary class="gen-chip__btn">
+            <i class="gen-led gen-led--on" aria-hidden="true"></i>
+            <span class="gen-chip__k" data-i18n="genModel">Model</span>
+            <span class="gen-chip__v mono" id="gen-model-current">—</span>
+            <svg class="gen-chip__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+          </summary>
+          <div class="gen-chip__menu gen-model__menu" id="gen-model-menu" role="group" aria-label="Model" data-i18n-attr="aria-label:genModel"></div>
+        </details>
+
+        <details class="gen-chip gen-pick" id="gen-ratio" aria-label="Ratio" data-i18n-attr="aria-label:genRatio">
+          <summary class="gen-chip__btn"><span class="gen-chip__k" data-i18n="genRatio">Ratio</span><span class="gen-chip__v mono">9:16</span><svg class="gen-chip__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></summary>
+          <div class="gen-chip__menu" role="group" aria-label="Ratio" data-i18n-attr="aria-label:genRatio">
+            <button class="gen-pick__opt" type="button" data-ratio="9:16" aria-pressed="true">9:16</button>
+            <button class="gen-pick__opt" type="button" data-ratio="3:4" aria-pressed="false">3:4</button>
+            <button class="gen-pick__opt" type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+            <button class="gen-pick__opt" type="button" data-ratio="4:3" aria-pressed="false">4:3</button>
+            <button class="gen-pick__opt" type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+          </div>
+        </details>
+
+        <details class="gen-chip gen-pick" id="gen-tier" aria-label="Tier" data-i18n-attr="aria-label:genTier">
+          <summary class="gen-chip__btn"><span class="gen-chip__k" data-i18n="genTier">Tier</span><span class="gen-chip__v mono">2K</span><svg class="gen-chip__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></summary>
+          <div class="gen-chip__menu" role="group" aria-label="Tier" data-i18n-attr="aria-label:genTier">
+            <button class="gen-pick__opt" type="button" data-tier="1K" aria-pressed="false">1K</button>
+            <button class="gen-pick__opt" type="button" data-tier="1.5K" aria-pressed="false">1.5K</button>
+            <button class="gen-pick__opt" type="button" data-tier="2K" aria-pressed="true">2K</button>
+            <button class="gen-pick__opt" type="button" data-tier="4K" aria-pressed="false">4K</button>
+          </div>
+        </details>
+
+        <span class="gen-size mono" id="gen-size-readout" aria-live="polite">1584 × 2816</span>
+
+        <div class="gen-count" aria-label="Count" data-i18n-attr="aria-label:genCount">
+          <button class="gen-count__btn" id="gen-count-minus" type="button" aria-label="One fewer" data-i18n-attr="aria-label:genCountMinus">−</button>
+          <input class="gen-count__input mono" id="gen-count" type="number" min="1" max="4" step="1" value="1" inputmode="numeric" aria-label="Count" data-i18n-attr="aria-label:genCount">
+          <button class="gen-count__btn" id="gen-count-plus" type="button" aria-label="One more" data-i18n-attr="aria-label:genCountPlus">+</button>
+        </div>
+
+        <details class="gen-chip gen-advanced" id="gen-advanced-toggle" hidden>
+          <summary class="gen-chip__btn"><span aria-hidden="true">＋</span><span data-i18n="genAdvanced">Advanced</span><svg class="gen-chip__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></summary>
+          <div class="gen-chip__menu gen-advanced__panel">
+            <div class="gen-field" id="gen-negative-wrap">
+              <label class="gen-tinylbl" for="gen-negative" data-i18n="genNegative">Negative prompt</label>
+              <textarea class="gen-textarea" id="gen-negative" rows="2" spellcheck="false" placeholder="What to keep out" aria-label="Negative prompt" data-i18n-attr="aria-label:genNegative,placeholder:genNegativePh"></textarea>
+            </div>
+          </div>
+        </details>
+
+        <div class="gen-cost">
+          <span class="gen-cost__cell"><b class="mono" id="gen-cost-unit">¥0.045</b><em data-i18n="genCostUnit">Per image</em></span>
+          <span class="gen-cost__cell"><b class="mono" id="gen-cost-total">¥0.045</b><em data-i18n="genCostTotal">Estimated total</em></span>
+        </div>
+
+        <button class="gen-send" id="gen-submit" type="button" aria-label="Generate" data-i18n-attr="aria-label:genSubmit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M7 10l5-5 5 5"/></svg></button>
+      </div>
+    </section>
+
+    <div class="gen-statusbar">
+      <div class="gen-status mono" id="gen-status" role="status" aria-live="polite">
+        <span class="gen-status__seg"><span data-i18n="genStatusRun">RUN</span> <b data-gen-status="run">0/2</b></span>
+        <span class="gen-status__dot" aria-hidden="true">·</span>
+        <span class="gen-status__seg"><span data-i18n="genStatusQueue">QUEUE</span> <b data-gen-status="queue">0</b></span>
+        <span class="gen-status__dot" aria-hidden="true">·</span>
+        <span class="gen-status__seg"><span data-i18n="genStatusSpend">SPEND</span> <b data-gen-status="spend">¥0.00</b><span aria-hidden="true">/</span><b data-gen-status="limit">¥5.00</b></span>
+      </div>
+      <div class="gen-jobs" id="gen-jobs" role="status" aria-live="polite" aria-label="Jobs" data-i18n-attr="aria-label:genJobs" hidden><div class="gen-jobs__list"></div></div>
+      <div class="gen-statusbar__actions">
+        <button class="gen-statusbtn gen-statusbtn--new" id="gen-new" type="button" aria-label="New image" data-i18n-attr="aria-label:genNew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="genNew">New</span></button>
+        <button class="gen-statusbtn gen-statusbtn--key" id="gen-keystate" type="button" data-state="on"><b class="gen-statusbtn__k mono" data-i18n="genStatusKey" aria-hidden="true">KEY</b><i class="gen-led gen-led--on" aria-hidden="true"></i><span class="sr" data-i18n="genKeyOn">Key detected</span></button>
+        <button class="gen-statusbtn" id="gen-settings-open" type="button" aria-label="Settings" aria-haspopup="dialog" aria-controls="gen-drawer" aria-expanded="false" data-i18n-attr="aria-label:genSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M16 7h4M4 17h3M11 17h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="sr" data-i18n="genSettings">Settings</span></button>
+      </div>
     </div>
 
-    <div class="studio fade" style="--i:3">
-      <form class="gen" id="t-form" autocomplete="off">
-        <div class="gen__row">
-          <label class="gen__label" for="t-model" data-i18n="model">Model</label>
-          <div class="field field--select"><select id="t-model"></select></div>
+    <div class="gen-lightbox" id="gen-lightbox" role="dialog" aria-modal="true" aria-labelledby="gen-lb-title" aria-hidden="true" inert hidden>
+      <div class="gen-lb__scrim" data-gen-lb-close aria-hidden="true"></div>
+      <div class="gen-lb__shell">
+        <header class="gen-lb__bar">
+          <span class="gen-lb__no mono" aria-hidden="true">02.7 //</span>
+          <h2 class="gen-lb__title" id="gen-lb-title" data-i18n="genLightbox">Lightbox</h2>
+          <button class="gen-lb__close" id="gen-lb-close" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        </header>
+        <div class="gen-lb__body">
+          <div class="gen-lb__stage">
+            <button class="gen-lb__nav gen-lb__nav--prev" id="gen-lb-prev" type="button" aria-label="Previous" data-i18n-attr="aria-label:prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+            <figure class="gen-lb__figure"><img id="gen-lb-image" alt="Generated image" draggable="false" data-i18n-attr="alt:genImageAlt"></figure>
+            <button class="gen-lb__nav gen-lb__nav--next" id="gen-lb-next" type="button" aria-label="Next" data-i18n-attr="aria-label:next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+          </div>
+          <aside class="gen-lb__side">
+            <div class="gen-lb__meta" id="gen-lb-meta">
+              <div class="gen-lb__metarow"><span data-i18n="genModel">Model</span><b class="mono" id="gen-meta-model">—</b></div>
+              <div class="gen-lb__metarow"><span data-i18n="genSize">Size</span><b class="mono" id="gen-meta-size">—</b></div>
+              <div class="gen-lb__metarow"><span data-i18n="genTime">Time</span><b class="mono" id="gen-meta-time">—</b></div>
+              <div class="gen-lb__metarow"><span data-i18n="genCost">Cost</span><b class="mono" id="gen-meta-cost">—</b></div>
+            </div>
+            <div class="gen-lb__actions">
+              <button class="gen-lb__act gen-lb__act--primary" id="gen-lb-download" type="button" data-i18n="genDownload">Download original</button>
+              <button class="gen-lb__act" id="gen-lb-copy" type="button" data-i18n="genCopyPrompt">Copy prompt</button>
+              <button class="gen-lb__act" id="gen-lb-fill" type="button" data-i18n="genFill">Fill prompt</button>
+              <button class="gen-lb__act" id="gen-lb-again" type="button" data-i18n="genAgain">Again</button>
+              <button class="gen-lb__act gen-lb__act--delete" id="gen-lb-delete" type="button" aria-label="Delete" data-i18n-attr="aria-label:genDelete"><span data-i18n="genDelete">Delete</span></button>
+            </div>
+          </aside>
         </div>
-        <div class="gen__row">
-          <span class="gen__label" id="t-res-l" data-i18n="size">Size</span>
-          <div class="opts" id="t-res" role="radiogroup" aria-labelledby="t-res-l"></div>
-        </div>
-        <div class="gen__row">
-          <span class="gen__label" id="t-aspect-l" data-i18n="aspect">Aspect</span>
-          <div class="opts opts--wrap" id="t-aspect" role="radiogroup" aria-labelledby="t-aspect-l"></div>
-        </div>
-        <div class="gen__row">
-          <label class="gen__label" for="t-prompt"><span data-i18n="prompt">Prompt</span><span class="mono" id="t-count"></span></label>
-          <textarea class="field field--area" id="t-prompt" data-native-scroll rows="7" placeholder="DESCRIBE THE IMAGE_" spellcheck="false" data-i18n-attr="placeholder:describePh"></textarea>
-        </div>
-        <button class="gen__go" id="t-go" type="submit"><span id="t-go-lbl">Generate</span><span class="mono" id="t-cost"></span></button>
-        <p class="gen__note mono" id="t-note"></p>
-      </form>
-
-      <div class="studio__side">
-        <div class="signin" id="t-signin" hidden>
-          <div class="block__label"><span data-i18n="signIn">Sign in</span><button class="tool__barbtn" type="button" id="t-signin-x" aria-label="Close sign in" data-i18n="close" data-i18n-attr="aria-label:closeSignin">Close</button></div>
-          <p class="signin__text" id="t-signin-text" data-i18n="signinText">Enter your email. We send a one-time link, no password.</p>
-          <form class="signin__form" id="t-signin-form">
-            <input class="field" id="t-email" type="email" placeholder="EMAIL_" autocomplete="email" required aria-label="Email address" data-i18n-attr="placeholder:emailPh,aria-label:emailAria">
-            <button class="signin__go" type="submit" data-i18n="sendLink">Send link</button>
-          </form>
-        </div>
-        <div class="hist__head"><span data-i18n="yourImages">Your images</span><span class="mono" id="t-hist-n"></span></div>
-        <div class="hist" id="t-hist"></div>
-        <p class="hist__empty mono" id="t-hist-empty" data-i18n="nothingYet">NOTHING YET // YOUR IMAGES APPEAR HERE</p>
-        <button class="linkbtn hist__more" id="t-more" type="button" hidden data-i18n="loadMore">Load more</button>
       </div>
     </div>
 
-    <div class="packs fade" id="t-packs" style="--i:4">
-      <div class="hist__head"><span data-i18n="points">Points</span><span class="mono" data-i18n="ptRate">1 PT = $0.01 // TAX INCLUDED</span></div>
-      <div class="packs__row" id="t-pack-row"></div>
-      <p class="gen__note mono" id="t-pack-note"></p>
+    <div class="gen-drawer" id="gen-drawer" role="dialog" aria-modal="true" aria-labelledby="gen-drawer-title" aria-hidden="true" inert>
+      <div class="gen-drawer__scrim" data-gen-drawer-close aria-hidden="true"></div>
+      <aside class="gen-drawer__panel">
+        <header class="gen-drawer__head">
+          <span class="gen-no">02.6</span>
+          <h2 class="gen-drawer__title" id="gen-drawer-title" data-i18n="genSettings">Settings</h2>
+          <button class="gen-drawer__close" id="gen-drawer-close" type="button" aria-label="Close" data-i18n-attr="aria-label:close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </header>
+        <div class="gen-drawer__body">
+          <section class="gen-drawer__sec" aria-labelledby="gen-keys-title">
+            <h3 class="gen-drawer__h3" id="gen-keys-title" data-i18n="genStatusKey">KEY</h3>
+            <div class="gen-drawer__key" id="gen-drawer-key" data-state="on">
+              <i class="gen-led gen-led--on" aria-hidden="true"></i>
+              <span class="mono" data-gen-key-label data-i18n="genKeyOn">Key detected</span>
+            </div>
+          </section>
+
+          <section class="gen-drawer__sec" aria-labelledby="gen-spend-title">
+            <h3 class="gen-drawer__h3" id="gen-spend-title" data-i18n="genSpend">Spend</h3>
+            <div class="gen-spend">
+              <div class="gen-field">
+                <label class="gen-lbl" for="gen-spend-limit" data-i18n="genSpendLimit">Session limit</label>
+                <div class="gen-money">
+                  <span aria-hidden="true">¥</span>
+                  <input class="gen-input mono" id="gen-spend-limit" type="number" min="0" step="0.01" value="50" inputmode="decimal">
+                </div>
+              </div>
+              <p class="gen-spend__used"><span data-i18n="genSpendUsed">Spent this session</span><output class="mono" id="gen-spend-used">¥0.00</output></p>
+            </div>
+          </section>
+
+          <section class="gen-drawer__sec" aria-labelledby="gen-history-title">
+            <div class="gen-drawer__sechead">
+              <h3 class="gen-drawer__h3" id="gen-history-title" data-i18n="genHistory">Recent</h3>
+              <button class="gen-linkbtn" id="gen-history-clear" type="button" disabled aria-describedby="gen-history-title" data-i18n="genClear">Clear</button>
+            </div>
+            <p class="gen-drawer__note mono" data-i18n="genHistoryHint">Kept in this browser</p>
+          </section>
+          <p class="gen-drawer__note mono" data-i18n="genDrawerNote">Keys are read from the server environment and never shown here.</p>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -343,6 +436,7 @@
   <script src="data.js"></script>
   <script src="i18n.js"></script>
   <script src="app.js"></script>
+  <script src="prompt-entry.js"></script>
   </body>
 </html>
 

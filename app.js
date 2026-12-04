@@ -90,7 +90,30 @@
   // Chinese prompts are the originals in works.js; English and Japanese come from prompts/<lang>.json
   // (tools/import_translations.py), fetched for the page language. A work without one stays Chinese
   const translated = {};
-  const promptOf = (w) => (translated[I18N.lang] || {})[w.id] || w.prompt;
+  let localPrompts = { enabled: false, prompts: {} };
+  const localPromptFor = (id) => {
+    const live = window.REAL_MEDIA_LOCAL_PROMPTS;
+    const prompts = live && live.prompts && typeof live.prompts === 'object'
+      ? live.prompts
+      : localPrompts.prompts;
+    return Object.prototype.hasOwnProperty.call(prompts, id)
+      ? String(prompts[id] || '')
+      : null;
+  };
+  const promptOf = (w) => {
+    const local = localPromptFor(w.id);
+    if (local !== null) return local;
+    return (translated[I18N.lang] || {})[w.id] || w.prompt || '';
+  };
+  window.addEventListener('realmedia:local-prompts', (event) => {
+    const detail = event && event.detail;
+    if (!detail || typeof detail !== 'object') return;
+    localPrompts = {
+      enabled: detail.enabled === true,
+      prompts: detail.prompts && typeof detail.prompts === 'object' ? detail.prompts : {},
+    };
+    if (vOpen && current()) fillPanel(current());
+  });
   function loadPrompts(lang) {
     if (lang === 'zh' || translated[lang]) return;
     translated[lang] = {};
@@ -154,79 +177,7 @@
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
   $$('[data-x]').forEach((el) => { el.href = site.x; });
 
-  // referral cards in Generate, one per partner; a partner with no url loses its card
-  const tools = Object.fromEntries((site.tools || []).filter((t) => t.url).map((t) => [t.key, t]));
-  $$('[data-tool-wrap]').forEach((wrap) => {
-    const t = tools[wrap.dataset.toolWrap];
-    if (!t) return wrap.remove();
-    $('[data-tool]', wrap).href = t.url;
-    $$('[data-tool-name]', wrap).forEach((el) => { el.textContent = t.name; });
-  });
-
-  // Yir's price board: rows from data.js roll up one at a time while Generate is open, the new row's prices flicker in like a split-flap
-  const board = $('[data-board]');
-  if (board) {
-    const roll = $('[data-board-rows]', board);
-    const rows = (site.yirPrices || []).map((p) => {
-      const row = document.createElement('span');
-      row.className = 'board__row';
-      [p.model, p.yir, p.official || '—', p.save == null ? '—' : `−${p.save}%`].forEach((v, i) => {
-        const c = document.createElement(i === 1 || i === 3 ? 'b' : 'span');
-        c.textContent = v;
-        c.dataset.v = v;
-        row.append(c);
-      });
-      return row;
-    });
-    roll.append(...rows);
-    $('[data-board-date]', board).textContent = site.yirPricesDate || '';
-    const flick = (row) => {
-      const cells = $$('b, span:not(:first-child)', row);
-      let n = 0;
-      const id = setInterval(() => {
-        n += 1;
-        cells.forEach((c) => { c.textContent = n > 6 ? c.dataset.v : c.dataset.v.replace(/\d/g, () => Math.floor(Math.random() * 10)); });
-        if (n > 6) clearInterval(id);
-      }, 40);
-    };
-    let timer = 0;
-    const step = () => {
-      const first = roll.firstElementChild;
-      roll.style.transition = 'transform .35s cubic-bezier(.6, 0, .2, 1)';
-      roll.style.transform = `translateY(-${first.offsetHeight}px)`;
-      roll.addEventListener('transitionend', () => {
-        roll.style.transition = 'none';
-        roll.style.transform = '';
-        roll.append(first);
-        const shown = Math.floor(roll.parentElement.clientHeight / first.offsetHeight);
-        if (roll.children[shown - 1]) flick(roll.children[shown - 1]);
-      }, { once: true });
-    };
-    document.addEventListener('realmedia:view', (e) => {
-      clearInterval(timer);
-      if (e.detail === 'generate' && !REDUCE && rows.length > 1) timer = setInterval(step, 1400);
-    });
-  }
-
-  // the paid generator ships later: until data.js says studio: true its card is left out and Generate shows the partners only
-  const STUDIO = site.studio === true;
-  // our own studio isn't open yet: its small window stays, saying Soon, like Other's on the home page
-  if (!STUDIO) {
-    const card = $('[data-go="studio"]');
-    card.classList.add('is-off', 'is-closed');
-    card.removeAttribute('href');
-    card.removeAttribute('data-go');
-    card.setAttribute('aria-disabled', 'true');
-    $('.win__state [data-i18n="live"]', card).dataset.i18n = 'soon';
-    $('.win__led', card).className = 'win__led win__led--off';
-    const enter = $('[data-i18n="startGo"]', card);
-    enter.dataset.i18n = 'soon';
-    enter.previousElementSibling.dataset.i18n = 'status';
-    const pics = $('[data-console]', card);
-    delete pics.dataset.console;
-    pics.className = 'win__view win__view--empty';
-    pics.innerHTML = '<canvas class="win__num win__num--word" data-num="Soon"></canvas><span class="win__slot">02.3 // <span data-i18n="soon">Soon</span></span>';
-  }
+  // The Generate view is the real image generator; generate.js is mounted when it opens.
 
   // translated text needs these values
   Object.assign(I18N.vars, { count: realWorks.length, handle: site.handle, year: new Date().getFullYear(), site: site.name });
@@ -806,14 +757,23 @@
     const w = c.w;
     drawNo(w.no);
     $('#v-title').textContent = w.title;
-    vCopy.disabled = !w.prompt;
-    // "人物：…" / "Subject: …" paragraphs: the label gets its own weight so the sections can be scanned
-    $('#v-prompt').innerHTML = promptOf(w).split('\n\n').map(p => {
-      const m = p.match(/^(?:([^：\n]{1,6})：|([A-Z][A-Za-z ]{0,15}): )([\s\S]*)$/);
-      return m ? `<span class="fold__sec"><b>${esc(m[1] || m[2])}</b>${esc(m[3])}</span>` : `<span class="fold__sec">${esc(p)}</span>`;
-    }).join('');
-    vReveal.hidden = !w.prompt;
-    showPrompt(promptOpen && !!w.prompt);
+    const promptText = promptOf(w);
+    const hasPrompt = !!promptText.trim();
+    vCopy.disabled = !hasPrompt;
+    if (hasPrompt) {
+      // "人物：…" / "Subject: …" paragraphs: the label gets its own weight so the sections can be scanned
+      $('#v-prompt').innerHTML = promptText.split('\n\n').map(p => {
+        const m = p.match(/^(?:([^：\n]{1,6})：|([A-Z][A-Za-z ]{0,15}): )([\s\S]*)$/);
+        return m ? `<span class="fold__sec"><b>${esc(m[1] || m[2])}</b>${esc(m[3])}</span>` : `<span class="fold__sec">${esc(p)}</span>`;
+      }).join('');
+      vReveal.hidden = false;
+      showPrompt(promptOpen);
+    } else {
+      $('#v-prompt').innerHTML = `<span class="fold__sec fold__empty">${esc(tx('promptEmpty'))}</span>`;
+      vReveal.hidden = true;
+      showPrompt(true);
+    }
+    if (vGen) vGen.hidden = !hasPrompt;
     const meta = [];
     if (w.params.Model) meta.push(['model', w.params.Model]);
     meta.push(['size', w.px ? `${ratioName(w.ratio)} · ${w.px}` : ratioName(w.ratio)]);
@@ -1102,20 +1062,16 @@
     return { view: 'prompt' };
   }
 
-  /* ---------- views: home, prompt, generate (chooser), studio (generator), other ---------- */
-  // #generate is the chooser; #studio and legacy #tool open the generator. Work ids open Prompt; no hash is home.
+  /* ---------- views: home, prompt, generate, other ---------- */
+  // Work ids open Prompt; #generate is the image generator. Old #studio / #tool links land there too.
   const VIEWS = {};
   $$('[data-view]').forEach((el) => { VIEWS[el.dataset.view] = el; });
-  const routeOf = (hash) => {
-    const r = route(hash);
-    return r.view === 'studio' && !STUDIO ? { view: 'generate' } : r;
-  };
+  const routeOf = (hash) => route(hash);
   const route = (hash) => {
     const h = decodeURIComponent(hash.slice(1));
-    if (new URLSearchParams(location.search).has('checkout')) return { view: 'studio' };
     if (!h || h === 'home') return { view: 'home' };
+    if (h === 'studio' || h === 'tool' || h.startsWith('login=')) return { view: 'generate' };
     if (VIEWS[h]) return { view: h };
-    if (h === 'tool' || h.startsWith('login=')) return { view: 'studio' }; // old name; sign-in link (tool.js reads the token)
     const c = byId.get(h);
     return c && !c.w.slot ? { view: 'prompt', cell: c } : { view: 'home' };
   };
@@ -1127,14 +1083,50 @@
   const reels = []; // { view, r }: windows with moving pictures
   const homeFrames = [];
 
+  // Generate's controller lives in its own file; load it once, then mount and release it with the view.
+  let generateLoader = null;
+  function loadGenerate() {
+    if (window.RealMediaGenerate) return Promise.resolve(window.RealMediaGenerate);
+    if (generateLoader) return generateLoader;
+    const existing = $('script[src="generate.js"], script[src$="/generate.js"]');
+    generateLoader = new Promise((resolve) => {
+      const ready = () => resolve(window.RealMediaGenerate || null);
+      if (window.RealMediaGenerate) return ready();
+      if (existing) {
+        existing.addEventListener('load', ready, { once: true });
+        existing.addEventListener('error', () => resolve(null), { once: true });
+        setTimeout(ready, 3000);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'generate.js';
+      script.async = true;
+      script.onload = ready;
+      script.onerror = () => { generateLoader = null; resolve(null); };
+      document.head.appendChild(script);
+    });
+    return generateLoader;
+  }
+
+  function syncGenerate(name) {
+    if (name === 'generate') {
+      loadGenerate().then((gen) => {
+        if (gen && view === 'generate' && typeof gen.mount === 'function') gen.mount(VIEWS.generate);
+      });
+    } else if (window.RealMediaGenerate && typeof window.RealMediaGenerate.unmount === 'function') {
+      window.RealMediaGenerate.unmount();
+    }
+  }
+
   function show(name) {
     Object.entries(VIEWS).forEach(([k, el]) => { el.hidden = k !== name; el.classList.remove('is-in'); });
     view = name;
-    document.title = name === 'home' ? site.name : `${name === 'studio' ? 'Generate' : name[0].toUpperCase() + name.slice(1)} — ${site.name}`;
+    document.title = name === 'home' ? site.name : `${name[0].toUpperCase() + name.slice(1)} — ${site.name}`;
     void document.body.offsetWidth;
     VIEWS[name].classList.add('is-in');
     if (marks[name]) marks[name].play();
     document.dispatchEvent(new CustomEvent('realmedia:view', { detail: name }));
+    syncGenerate(name);
     homeFrames.forEach((f) => f.set(false)); // a hidden window gets no pointerleave
     reels.forEach(({ view: v, r }) => {
       if (v !== name) r.stop();
@@ -1227,18 +1219,30 @@
   }
 
   // "Generate now" in the viewer: off to the generator with this work's prompt, model and ratio filled in.
-  // While the generator is still closed it lands on the Generate chooser instead.
   const vGen = $('#v-gen');
-  vGen.addEventListener('click', async (e) => {
+  if (vGen) vGen.setAttribute('href', '#generate');
+  if (vGen) vGen.addEventListener('click', async (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (!vOpen || vClosing) return;
     const w = current().w;
+    const params = w.params || {};
+    const detail = {
+      prompt: promptOf(w),
+      model: params.Model,
+      aspect: ratioName(w.ratio),
+      negative: w.negative || params.Negative || params.negative || '',
+      width: w.width,
+      height: w.height,
+    };
     const b = vGen.getBoundingClientRect();
     const origin = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-    const done = await go(STUDIO ? 'studio' : 'generate', origin, true, () => closeViewer(true));
-    if (done && STUDIO) {
-      document.dispatchEvent(new CustomEvent('realmedia:prefill', { detail: { prompt: promptOf(w), model: w.params.Model, aspect: ratioName(w.ratio) } }));
+    await go('generate', origin, true, () => closeViewer(true));
+    if (view === 'generate') {
+      document.dispatchEvent(new CustomEvent('realmedia:prefill', { detail }));
+      loadGenerate().then((gen) => {
+        if (gen && view === 'generate' && typeof gen.prefill === 'function') gen.prefill(detail);
+      });
     }
   });
 
@@ -1280,21 +1284,14 @@
     if (view !== 'prompt') {
       if (e.key !== 'Escape') return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) document.activeElement.blur();
-      else go(view === 'studio' ? 'generate' : 'home', null);
+      else go('home', null);
       return;
     }
     const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && LAYOUTS[+e.key - 1]) setLayout(LAYOUTS[+e.key - 1][0], density);
   });
 
-  // partner marks drawn as dots like the numerals, in a w x h box
-  const LOGOS = {
-    yir: { w: 30, h: 25, d: 'M0 0H10V7Q10.5 10.5 14 11H20V0H30V8Q30 11 26 11.5L24 12V24Q24 25 23 25H15Q14 25 14 24V13Q4 12 1 9Q0 8 0 7Z' },
-    // Higgsfield's glyph as on higgsfield.ai (20 x 20); the loop at its foot is a hole
-    higgsfield: { w: 20, h: 19.4, rule: 'evenodd', d: 'M18.3498 9.83713L18.3339 9.65759C18.1831 7.93447 17.0963 4.69261 14.0816 4.69261C11.8445 4.69261 10.1545 6.97097 8.66311 8.97967C7.47302 10.5883 6.4419 11.9683 5.3073 11.9683C5.00574 11.9357 4.61708 11.7805 4.3792 11.4294C4.16497 11.1108 4.10948 10.7026 4.22046 10.2126C4.39489 9.43684 5.39463 8.7182 6.44963 7.95063C7.02864 7.54238 7.6238 7.10955 8.03634 6.69311C9.22643 5.5091 9.82932 4.65164 9.82932 3.2717C9.82932 1.89176 9.09157 1.20565 8.47276 0.911636C7.23514 0.323844 5.41851 0.666781 4.26026 1.69583C4.08583 1.85922 3.91117 2.01418 3.75243 2.16119C2.58622 3.23097 1.80094 3.95781 0 3.40232V5.63972C2.38791 6.72588 4.39512 4.65164 5.15675 3.69633C5.74372 3.06758 6.36253 2.70006 6.82283 2.70006H6.84671C7.05298 2.70825 7.22741 2.78995 7.35454 2.93696C7.56081 3.18204 7.64018 3.46786 7.60038 3.78622C7.51305 4.45594 6.83875 5.23967 5.60113 6.09713C4.14928 7.10159 1.7218 8.78374 1.53122 10.8987C1.3884 12.4177 2.15003 13.9365 3.34012 14.5243C6.11669 15.8798 7.80665 13.5444 9.5994 11.0783C10.9719 9.1756 12.273 7.37103 14.0818 7.37103C15.7081 7.37103 16.311 8.75916 16.311 9.63301V9.80459L16.1523 9.83713C12.2095 10.5558 10.0595 14.3611 10.0595 16.1167C10.0595 17.8724 11.5034 19.375 13.2804 19.375C15.359 19.375 17.9293 17.5458 18.3419 12.4013L18.3578 12.2136H20V9.83737H18.3498V9.83713ZM16.1998 12.4746C15.8826 15.5531 14.3513 16.9904 13.4232 16.9904C13.0027 16.9904 12.4158 16.631 12.4158 15.9615C12.4158 15.2104 13.5026 12.932 15.946 12.2543L16.2316 12.1808L16.1998 12.4748V12.4746Z' },
-  };
-
-  /* ---------- big type set in dots, pushed around by the cursor; word may also be a shape from LOGOS ---------- */
+  /* ---------- big type set in dots, pushed around by the cursor ---------- */
   function dotType(cv, word, host, maxH) {
     const ctx = cv.getContext('2d');
     const shape = typeof word === 'string' ? null : word;
@@ -1730,14 +1727,13 @@ onmessage = async (e) => {
     const pool = shuffled(named.length ? named : list);
     const box = $('.con', view);
     const STEPS = 40, CELLS = 24;
-    box.innerHTML = ['model', 'ratio', 'size', 'seed'].map((k) => `<span class="con__row"><b>${k}</b><span data-k="${k}"></span></span>`).join('')
+    box.innerHTML = ['model', 'ratio', 'size'].map((k) => `<span class="con__row"><b>${k}</b><span data-k="${k}"></span></span>`).join('')
       + `<span class="con__run"><span class="con__bar">${'<i></i>'.repeat(CELLS)}</span><span class="con__n"></span></span>`;
     const out = {};
     $$('[data-k]', box).forEach((el) => { out[el.dataset.k] = el; });
     const cells = $$('.con__bar i', box), count = $('.con__n', box);
     let at = 0, gen = 0, timer = 0, playing = false, primed = false;
-    const seed = () => String(10000 + Math.floor(Math.random() * 90000));
-    const values = (w) => ({ model: (w.params && w.params.Model) || '—', ratio: ratioName(w.ratio), size: w.px || '—', seed: seed() });
+    const values = (w) => ({ model: (w.params && w.params.Model) || '—', ratio: ratioName(w.ratio), size: w.px || '—' });
     function progress(n) {
       const lit = Math.round((n / STEPS) * CELLS);
       cells.forEach((c, i) => c.classList.toggle('is-on', i < lit));
@@ -1798,7 +1794,7 @@ onmessage = async (e) => {
     };
   }
 
-  // what tool.js may use from here
+  // what generate.js and the viewer may use from here
   window.RealMedia = { toast, esc, go: (name) => go(name, null), scrollTo: (y) => smooth.to(y) };
 
   /* ---------- toolbar on scroll ---------- */
@@ -1989,7 +1985,7 @@ onmessage = async (e) => {
     ja: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロン',
     zh: '点图生成模型提示词复制余额购买登录尺寸比例价格版块进入开放方式作品全部更新',
   };
-  const TEXT = '[data-i18n], .copy__lbl, #t-go-lbl, #t-cost, #t-note, #t-who, #t-res, #t-pack-row, #t-pack-note, #t-hist, #v-meta';
+  const TEXT = '[data-i18n], .copy__lbl, #v-meta';
   const inView = (el) => {
     if (el.closest('#lang')) return null;
     const r = el.getBoundingClientRect();
@@ -2106,7 +2102,9 @@ onmessage = async (e) => {
   (async function intro() {
     const homeMark = dotType($('#home-mark'), site.name, VIEWS.home, 0.4);
     // window numerals play with the view they sit in
-    const nums = $$('.win__num').map((cv) => ({ view: cv.closest('[data-view]').dataset.view, m: dotType(cv, cv.dataset.num || LOGOS[cv.dataset.logo], cv.closest('.win'), 0.2) }));
+    const nums = $$('.win__num')
+      .filter((cv) => cv.dataset.num)
+      .map((cv) => ({ view: cv.closest('[data-view]').dataset.view, m: dotType(cv, cv.dataset.num, cv.closest('.win'), 0.2) }));
     const playNums = (v) => nums.forEach((n) => { if (n.view === v) n.m.play(); });
     $$('.win').forEach((win) => {
       const fr = winFrame(win);

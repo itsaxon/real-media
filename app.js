@@ -1080,6 +1080,31 @@
   // The head probe tells us whether /api exists. Without it, never mount the generator.
   const apiReady = window.REAL_MEDIA_API_READY || Promise.resolve(true);
 
+  // On static hosting the Generate card stays on the home screen, but closed like Other: it says the
+  // generator only runs on this machine and does not navigate. With /api present it is left as it is.
+  function closeGenerateCard() {
+    const card = $('.entries a[data-go="generate"]');
+    if (!card || card.classList.contains('is-off')) return;
+    card.classList.add('is-off');
+    card.setAttribute('aria-disabled', 'true');
+    card.setAttribute('tabindex', '-1');
+    card.removeAttribute('href');
+    card.removeAttribute('data-go');
+    const state = $('.win__state [data-i18n]', card);
+    if (state) state.dataset.i18n = 'genLocalOnly';
+    const led = $('.win__led', card);
+    if (led) { led.classList.remove('win__led--on'); led.classList.add('win__led--off'); }
+    const spec = $$('.win__spec > span', card)[1];
+    if (spec) {
+      const label = $('b', spec);
+      const value = $('b + span', spec);
+      if (label) label.dataset.i18n = 'status';
+      if (value) value.dataset.i18n = 'genLocalOnlyGo';
+    }
+    I18N.apply(card);
+    card.addEventListener('click', (e) => e.preventDefault());
+  }
+
   let view = null, going = false;
   const scrollMemo = {};
   let marks = {};
@@ -2138,7 +2163,9 @@ onmessage = async (e) => {
       marks[v] = { play() { mark.play(); playNums(v); } };
     });
     const route = routeOf(location.hash);
-    if (route.view === 'generate' && !(await apiReady)) {
+    const api = await apiReady;
+    if (!api) closeGenerateCard();
+    if (route.view === 'generate' && !api) {
       history.replaceState({ view: 'home' }, '', hrefOf('home'));
       route.view = 'home';
     }

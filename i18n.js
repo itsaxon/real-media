@@ -41,6 +41,8 @@
     genDesc: ['Make images with closed models, using your own API key.',
       'クローズドモデルで画像を生成。自分の API キーで。',
       '用闭源模型生图，用自己的 API Key。'],
+    genLocalOnly: ['Local only', 'ローカルのみ', '仅本机可用'],
+    genLocalOnlyGo: ['Run locally <i>→</i>', 'ローカルで実行 <i>→</i>', '需在本机运行 <i>→</i>'],
     empty: ['Empty', '空き', '空'],
     otherDesc: ['Notes, experiments and everything else.', 'メモ、実験、そのほかいろいろ。', '笔记、实验，以及其他一切。'],
     inPrepGo: ['In preparation <i>→</i>', '準備中 <i>→</i>', '筹备中 <i>→</i>'],

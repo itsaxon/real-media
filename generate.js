@@ -578,6 +578,22 @@
       }
     }
 
+    // Height of everything the composer holds besides the textarea itself:
+    // grip, prompt row padding/border, meta row, chips, composer padding.
+    // Measured instead of hard-coded because the chip row wraps on narrow
+    // windows and labels change width with the language.
+    function promptChromeHeight() {
+      if (!els.composer || !els.prompt) return 0;
+      const composer = els.composer.getBoundingClientRect().height;
+      const prompt = els.prompt.getBoundingClientRect().height;
+      return Math.max(0, Math.round(composer - prompt));
+    }
+
+    function promptStatusHeight() {
+      const bar = els.status && els.status.closest ? els.status.closest('.gen-statusbar') : null;
+      return bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+    }
+
     function promptBounds() {
       const defaultH = Math.max(36, Math.round(state.promptDefaultHeight || 44));
       let cssMin = NaN;
@@ -586,7 +602,14 @@
       }
       const min = Math.max(36, Number.isFinite(cssMin) ? cssMin : Math.min(defaultH, 72));
       const viewport = window.innerHeight || document.documentElement.clientHeight || 800;
-      const max = Math.max(min + 40, Math.min(viewport * 0.5, 520));
+      // The composer is in an `auto` grid row, so nothing stops it from
+      // growing past the 100dvh view under `.gen-view{overflow:hidden}`.
+      // Cap the prompt by the space that is actually left once the status
+      // row, the composer chrome and a sliver of the contact sheet are paid
+      // for; the 50vh/520px design cap still wins on normal screens.
+      const sheetMin = clamp(Math.round(viewport * 0.15), 32, 96);
+      const room = Math.floor(viewport - promptStatusHeight() - promptChromeHeight() - sheetMin);
+      const max = Math.max(min, Math.min(Math.floor(viewport * 0.5), 520, room));
       return { min, max, defaultH: clamp(defaultH, min, max) };
     }
 
@@ -621,13 +644,32 @@
         if (content > target) target = clamp(content, min, max);
         els.prompt.style.height = `${target}px`;
       }
-      const content = promptContentHeight();
-      const overflowing = content > target + 1
-        || els.prompt.scrollHeight > els.prompt.clientHeight + 1;
-      els.prompt.style.overflowY = overflowing ? 'auto' : 'hidden';
+      // Always leave the textarea scrollable. Toggling this to `hidden` used
+      // to freeze overflowing text: the old check compared scrollHeight with
+      // clientHeight in the same task as the height write, but Chrome only
+      // updates clientHeight on the next layout pass, so the decision could
+      // come out wrong. `auto` draws a scrollbar only when content overflows.
+      els.prompt.style.overflowY = 'auto';
       els.prompt.style.overscrollBehavior = 'contain';
       state.promptHeight = target;
       syncGripAria();
+    }
+
+    // Typing at the end makes the browser scroll to the caret before the
+    // input event runs, i.e. against the previous box height; after a growth
+    // the last line can still sit outside the visible box until the next
+    // keystroke. Re-assert the bottom on the next frame in that case.
+    function revealPromptCaret() {
+      const el = els.prompt;
+      if (!el || document.activeElement !== el) return;
+      if (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) return;
+      const settle = () => {
+        const node = els.prompt;
+        if (!node || document.activeElement !== node) return;
+        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = node.scrollHeight;
+      };
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(settle);
+      else settle();
     }
 
     function syncPromptHeight(grow) {
@@ -703,6 +745,7 @@
     function onPromptInput() {
       updatePromptCount();
       syncPromptHeight(true);
+      revealPromptCaret();
     }
 
     function startGripDrag(event) {
@@ -2510,6 +2553,7 @@
           insertAtCursor(els.prompt, text);
           updatePromptCount();
           syncPromptHeight(true);
+          revealPromptCaret();
         }
       } catch (_) {
         if (els.prompt) els.prompt.focus();

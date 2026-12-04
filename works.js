@@ -12,7 +12,7 @@ window.GALLERY_WORKS = [
     ],
     "date": "2026-12-04",
     "params": {
-      "Model": "doubao::doubao-seedream-5-0-pro-260628"
+      "Model": "SEEDREAM 5.0 PRO"
     },
     "avif": false,
     "direct": true
@@ -30,7 +30,7 @@ window.GALLERY_WORKS = [
     ],
     "date": "2026-12-04",
     "params": {
-      "Model": "doubao::doubao-seedream-5-0-pro-260628"
+      "Model": "SEEDREAM 5.0 PRO"
     },
     "avif": false,
     "direct": true
@@ -48,7 +48,7 @@ window.GALLERY_WORKS = [
     ],
     "date": "2026-12-04",
     "params": {
-      "Model": "doubao::doubao-seedream-5-0-pro-260628"
+      "Model": "SEEDREAM 5.0 PRO"
     },
     "avif": false,
     "direct": true
@@ -66,7 +66,7 @@ window.GALLERY_WORKS = [
     ],
     "date": "2026-12-04",
     "params": {
-      "Model": "doubao::doubao-seedream-5-0-pro-260628"
+      "Model": "SEEDREAM 5.0 PRO"
     },
     "avif": false,
     "direct": true
@@ -84,7 +84,7 @@ window.GALLERY_WORKS = [
     ],
     "date": "2026-12-04",
     "params": {
-      "Model": "doubao::doubao-seedream-5-0-pro-260628"
+      "Model": "SEEDREAM 5.0 PRO"
     },
     "avif": false,
     "direct": true

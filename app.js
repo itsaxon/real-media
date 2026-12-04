@@ -8,6 +8,17 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const pad3 = (n) => String(n).padStart(3, '0');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Model ids reach the UI as "provider::id" (doubao::doubao-seedream-…). Only the uppercase
+  // model name is shown: drop the provider prefix, the provider token and the id's casing.
+  // Model names are identifiers, not copy, so they never go through i18n.
+  const modelLabel = (value) => {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    const at = raw.lastIndexOf('::');
+    const name = (at >= 0 ? raw.slice(at + 2) : raw).replace(/^(?:doubao|volcengine|ark|bailian)[-_:]+/i, '').trim();
+    // CJK model names are already display names; leave them as written
+    return !name || /[\u3400-\u9fff]/.test(name) ? name : name.toUpperCase();
+  };
   const mq = (q) => window.matchMedia(q).matches;
   const cancelAnims = (el) => el.getAnimations().forEach((a) => a.cancel());
   // a hidden tab pauses the animation timeline; never let UI state hang on it
@@ -775,7 +786,7 @@
     }
     if (vGen) vGen.hidden = !hasPrompt;
     const meta = [];
-    if (w.params.Model) meta.push(['model', w.params.Model]);
+    if (w.params.Model) meta.push(['model', modelLabel(w.params.Model)]);
     meta.push(['size', w.px ? `${ratioName(w.ratio)} · ${w.px}` : ratioName(w.ratio)]);
     const ref = w.ref ? `<div class="meta__ref">
         <button class="ref__thumb" type="button" aria-pressed="${vRef}" aria-label="${esc(tx('viewRef'))}"><img src="${esc(w.ref.thumb || w.ref.file)}" alt="" draggable="false"></button>
@@ -1765,7 +1776,7 @@ onmessage = async (e) => {
     $$('[data-k]', box).forEach((el) => { out[el.dataset.k] = el; });
     const cells = $$('.con__bar i', box), count = $('.con__n', box);
     let at = 0, gen = 0, timer = 0, playing = false, primed = false;
-    const values = (w) => ({ model: (w.params && w.params.Model) || '—', ratio: ratioName(w.ratio), size: w.px || '—' });
+    const values = (w) => ({ model: modelLabel(w.params && w.params.Model) || '—', ratio: ratioName(w.ratio), size: w.px || '—' });
     function progress(n) {
       const lit = Math.round((n / STEPS) * CELLS);
       cells.forEach((c, i) => c.classList.toggle('is-on', i < lit));

@@ -169,6 +169,19 @@
         : '',
       color: w.color || (ph ? ph.color : ''),
       ratio: ratio || DOMINANT,
+      // one prompt can be rendered more than once: shots keep the work's own image first
+      shots: (Array.isArray(w.shots) && w.shots.length ? w.shots : [w]).map((s) => {
+        const sw = s.width || w.width;
+        const sh = s.height || w.height;
+        return {
+          full: s.image || w.image || ph.src,
+          thumb: s.thumb || s.image || w.thumb || w.image || ph.src,
+          width: sw || 0,
+          height: sh || 0,
+          px: s.px || (sw && sh ? `${sw} × ${sh}` : ''),
+          ratio: sw && sh ? sh / sw : (ratio || DOMINANT),
+        };
+      }),
       known: !!ratio,
       // the picture the work was generated from, if any: downloadable as the original file
       ref: w.ref && w.ref.file ? { ...w.ref, kind: w.ref.file.split('.').pop().toUpperCase() } : null,
@@ -711,23 +724,42 @@
   const frame = $('#v-frame');
   const vImg = $('#v-img');
   const vBody = $('#v-body');
+  const vShots = $('#v-shots');
+  const vShotList = $('#v-shot-list');
+  const vShotPrev = $('#v-shot-prev');
+  const vShotNext = $('#v-shot-next');
+  const vShotCount = $('#v-shot-count');
+  const vShotCountNum = $('#v-shot-count-num');
+  const vShotCountSr = $('#v-shot-count-sr');
   $('#v-copy-wrap').innerHTML = copyButton('copy--big', tx('copyPrompt'));
   const vCopy = $('#v-copy-wrap .copy');
 
   let vList = [], vIndex = -1, vOpen = false, vBusy = false, vClosing = false, vPushed = false, vRef = false;
+  let vShot = 0, vShotBusy = false, vShotToken = 0; // which render of the current work is on the stage
   let vZoom = Promise.resolve(); // the opening zoom; the full-size image waits for it
   const current = () => vList[vIndex];
   const srcRect = (c) => c.media.getBoundingClientRect();
+  const shotsOf = (w) => (w.shots && w.shots.length ? w.shots : [{ full: w.full, thumb: w.thumb, width: w.width, height: w.height, px: w.px, ratio: w.ratio }]);
 
-  function fitFrame(w) {
+  function fitFrame(w, ratio) {
     const cs = getComputedStyle(stage);
     const pw = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const ph = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const r = vRef && w.ref ? w.ref.height / w.ref.width : w.ratio;
+    const r = vRef && w.ref ? w.ref.height / w.ref.width : (ratio || w.ratio);
     let fw = pw, fh = pw * r;
     if (fh > ph) { fh = ph; fw = ph / r; }
     frame.style.width = `${Math.round(fw)}px`;
     frame.style.height = `${Math.round(fh)}px`;
+  }
+  // the stage changes shape on resize and when the contact sheet moves under the image on phones
+  function fitCurrent() {
+    const c = current();
+    if (!c) return;
+    const s = shotsOf(c.w)[vShot] || shotsOf(c.w)[0];
+    fitFrame(c.w, vRef ? undefined : s.ratio);
+  }
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => { if (vOpen && !vClosing) fitCurrent(); }).observe(stage);
   }
 
   // 5x7 digits; every cell is a 3x3 patch of dots, lit cells in the foreground and the rest left faintly on
@@ -785,15 +817,18 @@
       showPrompt(true);
     }
     if (vGen) vGen.hidden = !hasPrompt;
+    const shots = shotsOf(w);
+    const shot = shots[Math.min(vShot, shots.length - 1)];
     const meta = [];
     if (w.params.Model) meta.push(['model', modelLabel(w.params.Model)]);
-    meta.push(['size', w.px ? `${ratioName(w.ratio)} · ${w.px}` : ratioName(w.ratio)]);
+    meta.push(['size', shot.px ? `${ratioName(shot.ratio)} · ${shot.px}` : ratioName(shot.ratio)]);
     const ref = w.ref ? `<div class="meta__ref">
         <button class="ref__thumb" type="button" aria-pressed="${vRef}" aria-label="${esc(tx('viewRef'))}"><img src="${esc(w.ref.thumb || w.ref.file)}" alt="" draggable="false"></button>
         <div class="ref__txt"><dt>${esc(tx('ref'))}</dt><dd>${w.ref.width} × ${w.ref.height} · ${esc(w.ref.kind)}</dd></div>
         <a class="ref__dl" href="${esc(w.ref.file)}" download="${esc(`${w.no}-reference.${w.ref.kind.toLowerCase()}`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5.5 19.5h13"/></svg>${esc(tx('download'))}</a>
       </div>` : '';
-    $('#v-meta').innerHTML = meta.map(([k, v]) => `<div><dt>${esc(tx(k))}</dt><dd>${esc(v)}</dd></div>`).join('') + ref;
+    $('#v-meta').innerHTML = meta.map(([k, v]) => `<div${k === 'size' ? ' data-meta="size"' : ''}><dt>${esc(tx(k))}</dt><dd>${esc(v)}</dd></div>`).join('') + ref;
+    renderShots(c);
     vCopy.classList.remove('is-done');
   }
 
@@ -811,19 +846,106 @@
 
   function setImage(c) {
     const w = c.w;
+    const shot = shotsOf(w)[vShot] || shotsOf(w)[0];
     vRef = false;
     const t = $('.ref__thumb', vBody);
     if (t) t.setAttribute('aria-pressed', 'false');
     // the copy the card already has on screen is decoded and ready, so the zoom starts with a picture
-    vImg.src = (c.img && c.img.currentSrc) || w.thumb;
+    vImg.src = (vShot === 0 && c.img && c.img.currentSrc) || shot.thumb || shot.full;
     vImg.alt = w.title;
     frame.style.backgroundColor = w.color || '';
-    if (w.full !== w.thumb) {
+    if (shot.full !== shot.thumb) {
       const im = new Image();
-      im.src = w.full;
+      im.src = shot.full;
       // swapping in a large image mid-zoom repaints the moving frame; wait until it has landed
-      Promise.all([im.decode(), vZoom]).then(() => { if (current() === c && !vRef) vImg.src = w.full; }).catch(() => {});
+      Promise.all([im.decode(), vZoom]).then(() => { if (current() === c && !vRef && shot === shotsOf(w)[vShot]) vImg.src = shot.full; }).catch(() => {});
     }
+    preloadShots(c);
+  }
+
+  // every other render of this work sits in memory before it is asked for
+  function preloadShots(c) {
+    shotsOf(c.w).forEach((s, i) => {
+      if (i !== vShot) { const im = new Image(); im.src = s.full || s.thumb; }
+    });
+  }
+
+  function updateShotChrome(c) {
+    const shots = shotsOf(c.w);
+    const multi = shots.length > 1;
+    const focusPrev = document.activeElement === vShotPrev;
+    const focusNext = document.activeElement === vShotNext;
+    vShotCountNum.textContent = `${vShot + 1} / ${shots.length}`;
+    vShotCountSr.textContent = tx('shotLabel', { n: vShot + 1, total: shots.length });
+    vShotPrev.disabled = vShot <= 0;
+    vShotNext.disabled = vShot >= shots.length - 1;
+    $$('.shot', vShotList).forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(i === vShot));
+      b.setAttribute('aria-label', tx('shotView', { n: i + 1 }));
+    });
+    // a focused arrow that just went disabled hands focus to the selected thumbnail
+    if (multi && ((focusPrev && vShotPrev.disabled) || (focusNext && vShotNext.disabled))) {
+      const at = $('.shot[aria-pressed="true"]', vShotList);
+      if (at) at.focus({ preventScroll: true, focusVisible: false });
+    }
+  }
+
+  function renderShots(c) {
+    const shots = shotsOf(c.w);
+    const multi = shots.length > 1;
+    vShots.hidden = !multi;
+    vShotCount.hidden = !multi;
+    viewer.classList.toggle('has-shots', multi);
+    vShotList.innerHTML = multi ? shots.map((s, i) => `<button class="shot" type="button" data-shot="${i}" aria-pressed="${i === vShot}" aria-label="${esc(tx('shotView', { n: i + 1 }))}">
+      <img src="${esc(s.thumb)}" alt="" draggable="false">
+      <span class="shot__no" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+      <i class="shot__led" aria-hidden="true"></i>
+    </button>`).join('') : '';
+    updateShotChrome(c);
+  }
+
+  function updateSizeRow(c) {
+    const shot = shotsOf(c.w)[vShot] || shotsOf(c.w)[0];
+    const dd = $('[data-meta="size"] dd', $('#v-meta'));
+    if (dd) dd.textContent = shot.px ? `${ratioName(shot.ratio)} · ${shot.px}` : ratioName(shot.ratio);
+  }
+
+  // swap the stage to another render of the same work; never rebuilds the panel, so the
+  // prompt fold and the panel's scroll position stay exactly where they were
+  async function showShot(i) {
+    const c = current();
+    if (!vOpen || !c || vClosing || vBusy || vShotBusy) return;
+    const shots = shotsOf(c.w);
+    if (shots.length < 2) return;
+    const next = clamp(i, 0, shots.length - 1);
+    if (next === vShot && !vRef) return;
+    vShotBusy = true;
+    const token = ++vShotToken;
+    vRef = false;
+    const rt = $('.ref__thumb', vBody);
+    if (rt) rt.setAttribute('aria-pressed', 'false');
+    // let the opening zoom land first; changing the frame's size mid-flight would fight it
+    await Promise.race([vZoom, wait(1000)]);
+    if (token !== vShotToken || !vOpen || vClosing) { vShotBusy = false; return; }
+
+    const shot = shots[next];
+    const im = new Image();
+    im.src = shot.full || shot.thumb;
+    const pre = Promise.race([im.decode().catch(() => {}), wait(650)]);
+    cancelAnims(vImg);
+    await settle(vImg.animate([{ opacity: 1 }, { opacity: .22 }], { duration: REDUCE ? 1 : 120, easing: 'ease', fill: 'forwards' }), 120);
+    vShot = next;
+    vImg.src = shot.full || shot.thumb;
+    vImg.alt = `${c.w.title} · ${tx('shotLabel', { n: next + 1, total: shots.length })}`;
+    fitFrame(c.w, shot.ratio);
+    updateSizeRow(c);
+    updateShotChrome(c);
+    await pre;
+    if (token !== vShotToken || !vOpen || vClosing) { vShotBusy = false; return; }
+    cancelAnims(vImg);
+    vImg.animate([{ opacity: .22 }, { opacity: 1 }], { duration: REDUCE ? 1 : 260, easing: EASE });
+    preloadShots(c);
+    vShotBusy = false;
   }
 
   function preloadAround() {
@@ -840,6 +962,9 @@
     if (vIndex < 0) { vList = cells.filter((x) => !x.w.slot && catOf(x.w) === catOf(c.w)); vIndex = vList.indexOf(c); }
     vOpen = true;
     promptOpen = false;
+    vShot = 0;
+    vShotBusy = false;
+    vShotToken++;
 
     fillPanel(c);
     let landed;
@@ -853,7 +978,7 @@
     viewer.classList.add('is-open');
     $('.viewer__panel', viewer).scrollTop = 0;
     viewer.scrollTop = 0;
-    fitFrame(c.w);
+    fitFrame(c.w, shotsOf(c.w)[0].ratio);
     cancelAnims(frame);
     cancelAnims(vImg);
 
@@ -895,12 +1020,14 @@
   async function closeViewer(instant) {
     if (!vOpen || vClosing) return;
     vClosing = true;
+    vShotToken++;
     const c = current();
     cancelAnims(frame);
     cancelAnims(vImg);
     cancelAnims(vBody);
     vList.forEach((x) => x !== c && x.el.classList.remove('is-source'));
     if (vRef) { vRef = false; frame.style.opacity = ''; vImg.src = c.w.thumb; vImg.alt = c.w.title; fitFrame(c.w); }
+    else fitFrame(c.w, (shotsOf(c.w)[vShot] || shotsOf(c.w)[0]).ratio);
 
     // bring the card under the overlay into view so the image can land on it
     if (c.shown && !instant) {
@@ -944,8 +1071,10 @@
   }
 
   async function step(dir) {
-    if (!vOpen || vBusy || vClosing || vList.length < 2) return;
+    if (!vOpen || vBusy || vShotBusy || vClosing || vList.length < 2) return;
     vBusy = true;
+    vShot = 0;
+    vShotToken++;
     vList.forEach((x) => x.el.classList.remove('is-source'));
     cancelAnims(frame);
     cancelAnims(vImg);
@@ -959,7 +1088,7 @@
     const c = current();
     fillPanel(c);
     setImage(c);
-    fitFrame(c.w);
+    fitFrame(c.w, shotsOf(c.w)[0].ratio);
     await Promise.race([vImg.decode().catch(() => {}), wait(450)]);
     if (!vOpen || vClosing) { vBusy = false; return; }
 
@@ -980,6 +1109,12 @@
   $('#v-close').addEventListener('click', requestClose);
   $('#v-prev').addEventListener('click', () => step(-1));
   $('#v-next').addEventListener('click', () => step(1));
+  vShotPrev.addEventListener('click', () => showShot(vShot - 1));
+  vShotNext.addEventListener('click', () => showShot(vShot + 1));
+  vShotList.addEventListener('click', (e) => {
+    const b = e.target.closest('.shot');
+    if (b) showShot(+b.dataset.shot);
+  });
   vCopy.addEventListener('click', () => doCopy(vCopy, promptOf(current().w), tx('promptCopied'), true, current().w.id));
 
   // the reference thumbnail swaps the big frame between the work and the picture it was made from
@@ -991,9 +1126,10 @@
     const a = frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REDUCE ? 1 : 180, easing: 'ease', fill: 'forwards' });
     await settle(a, 180);
     vRef = on;
-    vImg.src = on ? c.w.ref.file : c.w.full;
+    const shot = shotsOf(c.w)[vShot] || shotsOf(c.w)[0];
+    vImg.src = on ? c.w.ref.file : (shot.full || shot.thumb);
     vImg.alt = on ? `${tx('ref')} · ${c.w.title}` : c.w.title;
-    fitFrame(c.w);
+    fitFrame(c.w, shot.ratio);
     await Promise.race([vImg.decode().catch(() => {}), wait(450)]);
     cancelAnims(frame);
     frame.animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: REDUCE ? 1 : 420, easing: EASE });
@@ -1312,6 +1448,12 @@
       if (e.key === 'Escape') requestClose();
       else if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (shotsOf(current().w).length > 1) {
+          e.preventDefault();
+          showShot(vShot + (e.key === 'ArrowDown' ? 1 : -1));
+        }
+      }
       else if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey && !String(getSelection())) {
         doCopy(vCopy, promptOf(current().w), tx('promptCopied'), true, current().w.id);
       }

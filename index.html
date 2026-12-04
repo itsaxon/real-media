@@ -76,14 +76,14 @@
           <span class="win__bar"><span class="win__no">01</span><span class="win__state">Prompt // <span data-i18n="live">Live</span><i class="win__led win__led--on"></i></span></span>
           <span class="win__view" data-reel aria-hidden="true">
             <span class="win__tile"></span><span class="win__tile"></span><span class="win__tile"></span><span class="win__tile"></span>
-            <span class="win__slot">01.0 // <span data-i18n="works"><span data-count></span> works</span></span>
+            <span class="win__slot">01.0 // <span data-count></span> <span data-i18n="worksUnit">works</span></span>
           </span>
           <span class="win__body">
             <span class="win__name">Prompt</span>
             <span class="win__desc" data-i18n="promptDesc">Images with their full prompts. Copy one, paste it into your generator.</span>
             <span class="win__spec">
               <span><b data-i18n="section">Section</b><span>01 // Prompt</span></span>
-              <span><b data-i18n="enter">Enter</b><span data-i18n="worksGo"><span data-count></span> works <i>→</i></span></span>
+              <span><b data-i18n="enter">Enter</b><span><span data-count></span> <span data-i18n="worksUnit">works</span> <i>→</i></span></span>
             </span>
           </span>
         </a>
@@ -407,6 +407,13 @@
     <div class="viewer__backdrop" data-close></div>
     <div class="viewer__stage" id="v-stage" data-close>
       <div class="viewer__frame" id="v-frame"><img id="v-img" alt="" draggable="false"></div>
+      <!-- renders of the same prompt: a thin contact sheet on the right, plus the current / total counter -->
+      <div class="viewer__shots" id="v-shots" role="group" aria-label="Renders" data-i18n-attr="aria-label:shotGroup" hidden>
+        <button class="iconbtn" id="v-shot-prev" type="button" aria-label="Previous render" data-i18n-attr="aria-label:shotPrev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></button>
+        <div class="viewer__shotlist" id="v-shot-list"></div>
+        <button class="iconbtn" id="v-shot-next" type="button" aria-label="Next render" data-i18n-attr="aria-label:shotNext"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+      </div>
+      <div class="viewer__count mono" id="v-shot-count" aria-live="polite" aria-atomic="true" hidden><span id="v-shot-count-num" aria-hidden="true">1 / 1</span><span class="sr" id="v-shot-count-sr"></span></div>
     </div>
     <aside class="viewer__panel" data-native-scroll>
       <div class="viewer__head">

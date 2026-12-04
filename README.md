@@ -58,7 +58,7 @@ Custom OpenAI-compatible providers can still be loaded from `providers.local.jso
 | Area | Details |
 | --- | --- |
 | **Home** | Canvas wordmark "REAL MEDIA" set in halftone dots with cursor repulsion; three dotted "windows" with live reel and render-console previews; hover glints around each dotted frame; staggered fade-in. |
-| **Gallery** | 3 works (5 renders) at their original aspect ratios; a work can hold several renders of the same prompt in its `shots` array and still takes one card. Masonry / justified-row layouts, three densities, category filters with animated segmented pills, reveal-from-dot-screen entrance, lazy loading, copy-prompt interaction, and back-to-top. |
+| **Gallery** | 15 works (17 renders) at their original aspect ratios; a work can hold several renders of the same prompt in its `shots` array and still takes one card. Masonry / justified-row layouts, three densities, category filters with animated segmented pills, reveal-from-dot-screen entrance, lazy loading, copy-prompt interaction, and back-to-top. |
 | **Viewer** | Shared-element FLIP zoom, previous/next navigation, dot-print work number over a ruler, model/size metadata, reference-image swap and download, folding prompt sections, copy and "Generate now", keyboard and touch navigation. A work with more than one render gets a contact sheet of thumbnails, a `1 / 2` counter and up/down switching (arrow buttons or `↑`/`↓`) without leaving the panel. |
 | **Language** | English, Japanese and Chinese, with an animated globe, sliding names, dotted underline, and a page-wide scramble wave on switch. |
 | **Age gate** | NSFW category confirmation with a censor-band wipe, dotted R18 mark, red status light, keyboard trapping, and a remembered choice in `localStorage`. |

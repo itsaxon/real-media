@@ -96,5 +96,317 @@ window.GALLERY_WORKS = [
       }
     ],
     "px": "1584 × 2816"
+  },
+  {
+    "id": "4",
+    "title": "Work 04",
+    "image": "media/prompt/images/work-04.jpg",
+    "thumb": "media/prompt/images/work-04.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-04.jpg",
+        "thumb": "media/prompt/images/work-04.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "5",
+    "title": "Work 05",
+    "image": "media/prompt/images/work-05.jpg",
+    "thumb": "media/prompt/images/work-05.jpg",
+    "width": 1152,
+    "height": 2048,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-05.jpg",
+        "thumb": "media/prompt/images/work-05.jpg",
+        "width": 1152,
+        "height": 2048,
+        "px": "1152 × 2048"
+      }
+    ],
+    "px": "1152 × 2048"
+  },
+  {
+    "id": "6",
+    "title": "Work 06",
+    "image": "media/prompt/images/work-06.jpg",
+    "thumb": "media/prompt/images/work-06.jpg",
+    "width": 1152,
+    "height": 2048,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-06.jpg",
+        "thumb": "media/prompt/images/work-06.jpg",
+        "width": 1152,
+        "height": 2048,
+        "px": "1152 × 2048"
+      }
+    ],
+    "px": "1152 × 2048"
+  },
+  {
+    "id": "7",
+    "title": "Work 07",
+    "image": "media/prompt/images/work-07.jpg",
+    "thumb": "media/prompt/images/work-07.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-07.jpg",
+        "thumb": "media/prompt/images/work-07.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "8",
+    "title": "Work 08",
+    "image": "media/prompt/images/work-08.jpg",
+    "thumb": "media/prompt/images/work-08.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-08.jpg",
+        "thumb": "media/prompt/images/work-08.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "9",
+    "title": "Work 09",
+    "image": "media/prompt/images/work-09.jpg",
+    "thumb": "media/prompt/images/work-09.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-09.jpg",
+        "thumb": "media/prompt/images/work-09.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "10",
+    "title": "Work 10",
+    "image": "media/prompt/images/work-10.jpg",
+    "thumb": "media/prompt/images/work-10.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-10.jpg",
+        "thumb": "media/prompt/images/work-10.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "11",
+    "title": "Work 11",
+    "image": "media/prompt/images/work-11.jpg",
+    "thumb": "media/prompt/images/work-11.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-11.jpg",
+        "thumb": "media/prompt/images/work-11.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "12",
+    "title": "Work 12",
+    "image": "media/prompt/images/work-12.jpg",
+    "thumb": "media/prompt/images/work-12.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-12.jpg",
+        "thumb": "media/prompt/images/work-12.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "13",
+    "title": "Work 13",
+    "image": "media/prompt/images/work-13.jpg",
+    "thumb": "media/prompt/images/work-13.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-13.jpg",
+        "thumb": "media/prompt/images/work-13.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "14",
+    "title": "Work 14",
+    "image": "media/prompt/images/work-14.jpg",
+    "thumb": "media/prompt/images/work-14.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-14.jpg",
+        "thumb": "media/prompt/images/work-14.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
+  },
+  {
+    "id": "15",
+    "title": "Work 15",
+    "image": "media/prompt/images/work-15.jpg",
+    "thumb": "media/prompt/images/work-15.jpg",
+    "width": 1584,
+    "height": 2816,
+    "prompt": "",
+    "tags": [
+      "Portrait"
+    ],
+    "date": "2026-12-04",
+    "params": {},
+    "avif": false,
+    "direct": true,
+    "shots": [
+      {
+        "image": "media/prompt/images/work-15.jpg",
+        "thumb": "media/prompt/images/work-15.jpg",
+        "width": 1584,
+        "height": 2816,
+        "px": "1584 × 2816"
+      }
+    ],
+    "px": "1584 × 2816"
   }
 ];

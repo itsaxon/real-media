@@ -14,28 +14,24 @@ import { ApiError } from './util.mjs';
  */
 const LOCAL_DIR = join(PROJECT_ROOT, 'server', 'local');
 const LOCAL_FILE = join(LOCAL_DIR, 'prompts.local.json');
-const IDS = ['1', '2', '3', '4', '5'];
+const ID_RE = /^[1-9]\d{0,2}$/;
 const MAX_TEXT = 8000;
 
-function emptyPrompts() {
-  const prompts = {};
-  IDS.forEach((id) => { prompts[id] = ''; });
-  return prompts;
-}
-
 function defaults() {
-  return { enabled: false, prompts: emptyPrompts() };
+  return { enabled: false, prompts: {} };
 }
 
 function readState() {
   try {
     const parsed = JSON.parse(readFileSync(LOCAL_FILE, 'utf8'));
-    const prompts = emptyPrompts();
+    const prompts = {};
     const source = parsed && parsed.prompts && typeof parsed.prompts === 'object'
       ? parsed.prompts
       : {};
-    IDS.forEach((id) => {
-      prompts[id] = typeof source[id] === 'string' ? source[id] : '';
+    Object.keys(source).forEach((id) => {
+      const text = source[id];
+      if (!ID_RE.test(id) || typeof text !== 'string' || !text.trim()) return;
+      prompts[id] = text;
     });
     return { enabled: parsed && parsed.enabled === true, prompts };
   } catch (_) {
@@ -48,13 +44,14 @@ export function getLocalPrompts() {
 }
 
 export function saveLocalPrompt(id, text) {
-  const key = String(id);
-  if (!IDS.includes(key)) {
-    throw new ApiError('BAD_REQUEST', 'id 必须是 1–5', 400);
+  const key = typeof id === 'string' || typeof id === 'number' ? String(id) : '';
+  if (!ID_RE.test(key)) {
+    throw new ApiError('BAD_REQUEST', 'id 必须是 1–999 的数字', 400);
   }
   if (typeof text !== 'string') {
     throw new ApiError('BAD_REQUEST', 'text 必须是字符串', 400);
   }
+  const empty = !text.trim();
   if (text.length > MAX_TEXT) {
     throw new ApiError('BAD_REQUEST', `text 不能超过 ${MAX_TEXT} 个字符`, 400);
   }
@@ -62,7 +59,8 @@ export function saveLocalPrompt(id, text) {
   if (!state.enabled) {
     throw new ApiError('FORBIDDEN', '提示词录入已关闭', 403);
   }
-  state.prompts[key] = text;
+  if (empty) delete state.prompts[key];
+  else state.prompts[key] = text;
   const payload = { enabled: state.enabled, prompts: state.prompts };
   const tmp = `${LOCAL_FILE}.tmp-${process.pid}`;
   try {

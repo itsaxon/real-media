@@ -72,9 +72,12 @@
     if (row) row.count.textContent = `${row.text.value.length} / ${MAX}`;
   }
 
-  function setValue(row, value) {
-    row.text.value = value || '';
+  function setValue(row, value, hasLocal) {
+    const text = value == null ? '' : String(value);
+    row.text.value = text;
     row.dirty = false;
+    row.hasLocal = hasLocal === undefined ? !!text.trim() : !!hasLocal;
+    if (row.note) row.note.hidden = row.hasLocal;
     setCount(row);
   }
 
@@ -102,6 +105,12 @@
     name.textContent = work.title || row.id;
     const count = document.createElement('span');
     count.className = 'entry-count mono';
+    const note = document.createElement('p');
+    note.className = 'entry-status entry-note mono';
+    note.style.margin = '0';
+    note.dataset.i18n = 'promptEntryNoLocal';
+    note.textContent = tx('promptEntryNoLocal');
+    note.hidden = true;
     const text = document.createElement('textarea');
     text.className = 'entry-text';
     text.rows = 4;
@@ -126,11 +135,12 @@
     status.className = 'entry-status mono';
     status.setAttribute('role', 'status');
     acts.append(format, save, clear);
-    body.append(top, text, acts, status);
+    body.append(top, note, text, acts, status);
     top.append(no, name, count);
     item.append(image, body);
     row.text = text;
     row.count = count;
+    row.note = note;
     row.status = status;
     row.buttons = { format, save, clear };
     row.el = item;
@@ -179,8 +189,10 @@
         if (response.status === 403) applyState({ ...state, enabled: false });
         throw new Error((data && data.error && data.error.message) || tx('promptEntrySaveFailed'));
       }
-      state.prompts[row.id] = value;
-      setValue(row, value);
+      const empty = !String(value || '').trim();
+      if (empty) delete state.prompts[row.id];
+      else state.prompts[row.id] = value;
+      setValue(row, empty ? '' : value, !empty);
       setStatus(row, successKey, 'ok');
       announce();
     } catch (err) {
@@ -194,7 +206,7 @@
   function renderRows() {
     if (!list || rows.size) return;
     const works = (window.GALLERY && Array.isArray(window.GALLERY.works)) ? window.GALLERY.works : [];
-    works.slice(0, 5).forEach((work) => {
+    works.forEach((work) => {
       const row = buildRow(work);
       rows.set(row.id, row);
       list.appendChild(row.el);
@@ -203,17 +215,22 @@
 
   function applyState(next) {
     const incoming = next && typeof next === 'object' ? next : {};
-    state = {
-      enabled: incoming.enabled === true,
-      prompts: incoming.prompts && typeof incoming.prompts === 'object' ? incoming.prompts : {},
-    };
+    const source = incoming.prompts && typeof incoming.prompts === 'object' ? incoming.prompts : {};
+    const prompts = {};
+    Object.keys(source).forEach((id) => {
+      const text = source[id];
+      if (typeof text === 'string' && text.trim()) prompts[id] = text;
+    });
+    state = { enabled: incoming.enabled === true, prompts };
     if (link) link.hidden = !state.enabled;
     if (unavailable) unavailable.hidden = state.enabled;
     if (list) list.hidden = !state.enabled;
     if (state.enabled) {
       renderRows();
       rows.forEach((row, id) => {
-        if (!row.dirty) setValue(row, state.prompts[id] || '');
+        if (row.dirty) return;
+        const hasLocal = Object.prototype.hasOwnProperty.call(state.prompts, id);
+        setValue(row, hasLocal ? state.prompts[id] : '', hasLocal);
       });
     }
     announce();

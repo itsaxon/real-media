@@ -253,8 +253,8 @@ html[data-active-view="generate"] .lang { display: none; }
 .gen-led--off { --led: var(--led-off); }
 
 /* ---- contact sheet: numbered cells, no hero, edge to edge ---- */
-.gen-sheet { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(132px, 13vw, 220px), 1fr)); grid-auto-rows: minmax(clamp(124px, 17vh, 240px), 1fr); gap: 0; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); border-top: 1px solid var(--line); scrollbar-width: thin; }
-.gen-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; background-color: var(--paper); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.4px); background-size: 7px 7px; background-position: 3px 3px; box-shadow: inset -1px -1px 0 var(--line); }
+.gen-sheet { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(132px, 13vw, 220px), 1fr)); grid-auto-rows: max-content; align-content: start; gap: 0; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; background: var(--paper); border-top: 1px solid var(--line); scrollbar-width: thin; }
+.gen-cell { position: relative; aspect-ratio: 3 / 4; min-width: 0; min-height: 0; overflow: hidden; background-color: var(--paper); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.4px); background-size: 7px 7px; background-position: 3px 3px; box-shadow: inset -1px -1px 0 var(--line); }
 .gen-cell__no { position: absolute; top: 8px; left: 9px; z-index: 4; font:300 10.5px/1 var(--mono); letter-spacing: .08em; color: var(--fg-3); pointer-events: none; }
 .gen-cell[data-state="armed"] { box-shadow: inset -1px -1px 0 var(--line), inset 0 0 0 1px var(--fg-2); }
 .gen-cell[data-state="running"] { background-color: var(--sunk); }
@@ -476,7 +476,7 @@ html[data-active-view="generate"] .lang { display: none; }
 
 @media (max-width: 600px) {
   .gen-composer__meta { padding-left: 17px; }
-  .gen-sheet { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
+  .gen-sheet { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .gen-jobs { display: none; }
   .gen-statusbar__actions { gap: 3px; padding-left: 6px; }
   .gen-statusbtn { height: 19px; padding: 0 4px; font-size: 7.5px; }

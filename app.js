@@ -1296,6 +1296,8 @@
   function show(name) {
     Object.entries(VIEWS).forEach(([k, el]) => { el.hidden = k !== name; el.classList.remove('is-in'); });
     view = name;
+    // Generate drops the page language switch in the top-right corner; other views keep it.
+    document.documentElement.dataset.activeView = name;
     document.title = name === 'home' ? site.name : `${name[0].toUpperCase() + name.slice(1)} — ${site.name}`;
     void document.body.offsetWidth;
     VIEWS[name].classList.add('is-in');

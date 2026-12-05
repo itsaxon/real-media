@@ -109,7 +109,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -135,7 +137,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "Qwen Image 2.1"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -161,7 +165,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "Qwen Image 2.1"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -187,7 +193,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -213,7 +221,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -239,7 +249,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -265,7 +277,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -291,7 +305,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -317,7 +333,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -343,7 +361,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -369,7 +389,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -395,7 +417,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-04",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -421,7 +445,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -447,7 +473,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -473,7 +501,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -499,7 +529,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -525,7 +557,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -551,7 +585,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -577,7 +613,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -603,7 +641,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "SEEDREAM 5.0 PRO"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -629,7 +669,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "GPT Image 2.6"
+    },
     "avif": false,
     "direct": true,
     "shots": [
@@ -655,7 +697,9 @@ window.GALLERY_WORKS = [
       "Portrait"
     ],
     "date": "2026-12-05",
-    "params": {},
+    "params": {
+      "Model": "GPT Image 2.6"
+    },
     "avif": false,
     "direct": true,
     "shots": [

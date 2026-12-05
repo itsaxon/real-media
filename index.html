@@ -181,7 +181,7 @@
           <article class="gen-cell gen-cell--live" data-gen-cell data-cell-index="0" data-state="empty" aria-label="G-001">
             <span class="gen-cell__no mono" aria-hidden="true">G-001</span>
             <div class="gen-cell__running">
-              <span class="gen-cell__elapsed mono" id="gen-elapsed">0:00</span>
+              <canvas class="gen-cell__elapsed mono" id="gen-elapsed" width="46" height="17" role="img" aria-label="0:00"></canvas>
               <progress class="gen-progress" id="gen-progress" max="1" value="0" aria-label="Render progress" data-i18n-attr="aria-label:genProgress"></progress>
               <button class="gen-cancel" id="gen-cancel" type="button" data-i18n="genCancel">Cancel</button>
             </div>
@@ -382,6 +382,21 @@
       </aside>
     </div>
   </section>
+
+  <div class="gen-confirm" id="gen-confirm" role="dialog" aria-modal="true" aria-labelledby="gen-confirm-title" aria-describedby="gen-confirm-text" aria-hidden="true" inert hidden>
+    <div class="gen-confirm__scrim" data-gen-confirm-close aria-hidden="true"></div>
+    <div class="gen-confirm__panel">
+      <div class="gen-confirm__head">
+        <span class="gen-confirm__no mono" aria-hidden="true">02.8 / </span>
+        <h2 class="gen-confirm__title" id="gen-confirm-title" data-i18n="genDelete">Delete</h2>
+      </div>
+      <p class="gen-confirm__text" id="gen-confirm-text" data-i18n="genDeleteConfirm">Delete this render? This cannot be undone.</p>
+      <div class="gen-confirm__acts">
+        <button class="gen-confirm__btn" id="gen-confirm-cancel" type="button" data-i18n="genCancel">Cancel</button>
+        <button class="gen-confirm__btn gen-confirm__btn--delete" id="gen-confirm-delete" type="button" aria-label="Delete" data-i18n-attr="aria-label:genDelete"><span data-i18n="genDelete">Delete</span></button>
+      </div>
+    </div>
+  </div>
 
   <section class="view soon" data-view="other" hidden>
     <div class="masthead__bar masthead__bar--min fade" style="--i:0">

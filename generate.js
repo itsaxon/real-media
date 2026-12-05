@@ -109,6 +109,9 @@
     drawerKey: 'gen-drawer-key',
     spendLimit: 'gen-spend-limit',
     spendUsed: 'gen-spend-used',
+    confirm: 'gen-confirm',
+    confirmCancel: 'gen-confirm-cancel',
+    confirmDelete: 'gen-confirm-delete',
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -261,6 +264,123 @@
   function duration(ms) {
     const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  // The generator's clock borrows the site's 5x7 dot numerals: every cell is
+  // itself a 3x3 patch of dots. Kept local so generate.js does not depend on
+  // app.js internals; digits match the wordmark artwork.
+  const ELAPSED_CELL = 2.4;
+  const ELAPSED_GAP = 1;
+  const ELAPSED_DIGITS = {
+    0: '01110100011001110101110011000101110',
+    1: '00100011000010000100001000010001110',
+    2: '01110100010000100010001000100011111',
+    3: '11111000100010000010000011000101110',
+    4: '00010001100101010010111110001000010',
+    5: '11111100001111000001000011000101110',
+    6: '00110010001000011110100011000101110',
+    7: '11111000010001000100010000100001000',
+    8: '01110100011000101110100011000101110',
+    9: '01110100011000101111000010001001100',
+  };
+  const ELAPSED_COLON = [2, 4];
+  const MOTION_QUERY = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+  const elapsedPainters = new WeakMap();
+  const reducedMotion = () => REDUCE || !!(MOTION_QUERY && MOTION_QUERY.matches);
+  const cssColor = (name, fallback) => {
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+  };
+
+  function createElapsedPainter(canvas) {
+    const ctx = canvas.getContext('2d');
+    let lastKey = '';
+    let lastDpr = 0;
+    let width = 0;
+    let height = 0;
+
+    function dotPath(path, col, row, radius) {
+      const left = col * ELAPSED_CELL;
+      const top = row * ELAPSED_CELL;
+      for (let a = 0; a < 3; a += 1) {
+        for (let b = 0; b < 3; b += 1) {
+          const px = left + ((a + 0.5) * ELAPSED_CELL) / 3;
+          const py = top + ((b + 0.5) * ELAPSED_CELL) / 3;
+          path.moveTo(px + radius, py);
+          path.arc(px, py, radius, 0, Math.PI * 2);
+        }
+      }
+    }
+
+    function draw(label, seconds, force) {
+      if (!ctx) return;
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      const blink = reducedMotion() || (seconds % 2 === 0);
+      const key = `${label}|${blink}`;
+      if (!force && key === lastKey && dpr === lastDpr) return;
+      lastKey = key;
+      lastDpr = dpr;
+
+      const chars = Array.from(label);
+      const cells = chars.reduce((sum, ch) => sum + (ch === ':' ? 1 : 5), 0)
+        + Math.max(0, chars.length - 1) * ELAPSED_GAP;
+      width = Math.max(1, Math.round(cells * ELAPSED_CELL));
+      height = Math.max(1, Math.round(7 * ELAPSED_CELL));
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      canvas.setAttribute('aria-label', label);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const lit = new Path2D();
+      const faint = new Path2D();
+      const colon = new Path2D();
+      let x = 0;
+      chars.forEach((ch, index) => {
+        if (ch === ':') {
+          if (blink) ELAPSED_COLON.forEach((row) => dotPath(colon, x, row, ELAPSED_CELL * 0.17));
+          x += 1;
+        } else {
+          const bits = ELAPSED_DIGITS[ch] || ELAPSED_DIGITS[0];
+          for (let k = 0; k < bits.length; k += 1) {
+            const on = bits[k] === '1';
+            dotPath(on ? lit : faint, x + (k % 5), Math.floor(k / 5), ELAPSED_CELL * (on ? 0.15 : 0.07));
+          }
+          x += 5;
+        }
+        if (index < chars.length - 1) x += ELAPSED_GAP;
+      });
+
+      ctx.fillStyle = cssColor('--fg', '#ececea');
+      ctx.fill(lit);
+      ctx.fillStyle = cssColor('--led-on', '#4fbf6a');
+      ctx.fill(colon);
+      ctx.globalAlpha = 0.26;
+      ctx.fillStyle = cssColor('--fg-3', '#636360');
+      ctx.fill(faint);
+      ctx.globalAlpha = 1;
+    }
+
+    return { draw };
+  }
+
+  function paintElapsed(canvas, ms) {
+    if (!canvas || canvas.tagName !== 'CANVAS') return;
+    let painter = elapsedPainters.get(canvas);
+    if (!painter) {
+      painter = createElapsedPainter(canvas);
+      elapsedPainters.set(canvas, painter);
+    }
+    const seconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    painter.draw(duration(ms), seconds, false);
   }
 
   function cellNo(number) {
@@ -421,7 +541,6 @@
     let dbClosed = false;
     let mounted = true;
     let failureSeq = 0;
-    let pendingDelete = null;
     let gripDrag = null;
     let promptWarnAt = 0;
     const deletedKeys = new Set();
@@ -456,6 +575,10 @@
       lightboxItems: [],
       lightboxIndex: -1,
       lightboxReturn: null,
+      confirmOpen: false,
+      confirmItem: null,
+      confirmReturn: null,
+      confirmViewInert: false,
     };
 
     function on(target, type, handler, options) {
@@ -474,6 +597,7 @@
       Object.entries(EL_IDS).forEach(([key, id]) => {
         els[key] = document.getElementById(id);
       });
+      els.genView = document.querySelector('[data-view="generate"]');
       els.historyClear = document.getElementById('gen-history-clear');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
       els.advancedPanel = (advancedId ? document.getElementById(advancedId) : null)
@@ -1116,7 +1240,7 @@
       clearInterval(state.tickTimer);
       state.tickTimer = 0;
       state.jobs.forEach((job) => stopJob(job, true));
-      clearPendingDelete();
+      closeConfirm(false);
       if (gripDrag) endGripDrag();
     }
 
@@ -1160,7 +1284,7 @@
           const cell = jobCell(job.id);
           if (!cell) return;
           const elapsed = $('.gen-cell__elapsed', cell);
-          if (elapsed) setText(elapsed, duration(jobElapsed(job)));
+          if (elapsed) paintElapsed(elapsed, jobElapsed(job));
           const progress = $('.gen-progress', cell);
           if (progress && Number.isFinite(Number(job.job && job.job.progress))) {
             renderProgress(Number(job.job.progress), progress);
@@ -1265,7 +1389,9 @@
           state: 'error',
           failure,
         }));
-      return jobs.concat(done, errors);
+      // Failures are the loudest thing on the sheet: newest first, ahead of
+      // live jobs and finished/history work. Cell numbers follow this order.
+      return errors.concat(jobs, done);
     }
 
     function cellShell(number, cellState) {
@@ -1280,9 +1406,10 @@
       label.textContent = cellNo(number);
       const running = document.createElement('div');
       running.className = 'gen-cell__running';
-      const elapsed = document.createElement('span');
+      const elapsed = document.createElement('canvas');
       elapsed.className = 'gen-cell__elapsed mono';
-      elapsed.textContent = '0:00';
+      elapsed.setAttribute('role', 'img');
+      elapsed.setAttribute('aria-label', '0:00');
       const progress = document.createElement('progress');
       progress.className = 'gen-progress';
       progress.max = 1;
@@ -1348,14 +1475,6 @@
       const image = shell.image;
       cell.dataset.cellKey = item.key;
       const del = $('[data-gen-del]', cell);
-      if (del) {
-        if (pendingDelete && pendingDelete.key === item.key) {
-          del.dataset.confirm = '1';
-          pendingDelete.trigger = del;
-        } else {
-          delete del.dataset.confirm;
-        }
-      }
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
       cell.setAttribute('aria-label', `${tx('genOutput')} ${cell.dataset.cellNo} · ${item.modelLabel || ''}`);
@@ -1381,7 +1500,7 @@
       );
       if (stateName === 'running') {
         renderProgress(Number(job.job && job.job.progress) || 0, shell.progress);
-        setText(shell.elapsed, duration(jobElapsed(job)));
+        paintElapsed(shell.elapsed, jobElapsed(job));
       }
       shell.cancel.dataset.jobCancel = job.id;
       shell.cancel.setAttribute('aria-label', tx('genCancel'));
@@ -1601,12 +1720,6 @@
       }
       if (els.lbDelete) {
         els.lbDelete.disabled = !item;
-        if (item && pendingDelete && pendingDelete.key === item.key) {
-          els.lbDelete.dataset.confirm = '1';
-          pendingDelete.trigger = els.lbDelete;
-        } else {
-          delete els.lbDelete.dataset.confirm;
-        }
       }
       const many = state.lightboxItems.length > 1;
       if (els.lbPrev) els.lbPrev.disabled = !many;
@@ -1731,6 +1844,14 @@
       void saveResults(results);
     }
 
+    function clearFailures(options = {}) {
+      const had = state.failures.length > 0;
+      state.failures = [];
+      state.lastError = null;
+      state.lastErrorDetail = null;
+      if (had && options.render !== false) renderSheet();
+    }
+
     function addFailure(source, err) {
       const code = (err && err.code) || 'PROVIDER_ERROR';
       state.lastError = code;
@@ -1850,7 +1971,7 @@
               renderProgress(Number(job.job.progress), progress);
             }
             const elapsed = $('.gen-cell__elapsed', cell);
-            if (elapsed) setText(elapsed, duration(jobElapsed(job)));
+            if (elapsed) paintElapsed(elapsed, jobElapsed(job));
           }
         }
         if (job.job.state === 'succeeded') {
@@ -1900,6 +2021,10 @@
       }
       const requestPayload = cleanPayload(payload);
       if (!requestPayload) return;
+      // A new generation starts on a clean sheet: previous failures and their
+      // status-row residue go away before the request even leaves the page.
+      clearFailures({ render: false });
+      renderSheet();
       state.launching += 1;
       updateSubmit();
       renderStatus();
@@ -2201,6 +2326,74 @@
       renderLightbox();
     }
 
+    function openConfirm(item, trigger) {
+      if (!item || !els.confirm) return;
+      if (state.confirmOpen) closeConfirm(false);
+      state.confirmOpen = true;
+      state.confirmItem = item;
+      state.confirmReturn = trigger || document.activeElement;
+      if (els.genView) {
+        state.confirmViewInert = els.genView.hasAttribute('inert');
+        els.genView.setAttribute('inert', '');
+      }
+      els.confirm.hidden = false;
+      els.confirm.removeAttribute('inert');
+      els.confirm.classList.add('is-open');
+      els.confirm.setAttribute('aria-hidden', 'false');
+      if (els.confirmCancel) {
+        setTimeout(() => {
+          if (state.confirmOpen && els.confirmCancel) {
+            els.confirmCancel.focus({ preventScroll: true });
+          }
+        }, 0);
+      }
+    }
+
+    function closeConfirm(restoreFocus) {
+      if (!state.confirmOpen) return;
+      const target = state.confirmReturn;
+      state.confirmOpen = false;
+      state.confirmItem = null;
+      state.confirmReturn = null;
+      if (els.confirm) {
+        els.confirm.hidden = true;
+        els.confirm.classList.remove('is-open');
+        els.confirm.setAttribute('aria-hidden', 'true');
+        els.confirm.setAttribute('inert', '');
+      }
+      if (els.genView && !state.confirmViewInert) els.genView.removeAttribute('inert');
+      state.confirmViewInert = false;
+      if (restoreFocus && target && document.contains(target)) {
+        const visible = !target.closest('[inert]') && (target.offsetParent !== null || target.getClientRects().length > 0);
+        if (visible) {
+          setTimeout(() => {
+            if (document.contains(target)) target.focus({ preventScroll: true });
+          }, 0);
+        }
+      }
+    }
+
+    function confirmFocusables() {
+      if (!els.confirm) return [];
+      return $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', els.confirm)
+        .filter((el) => !el.disabled && el.getClientRects().length > 0);
+    }
+
+    function trapConfirmFocus(event) {
+      const list = confirmFocusables();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const inside = els.confirm && els.confirm.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    }
+
     async function deleteItem(item) {
       if (!item) return;
       const previousKey = lightboxCurrent() ? lightboxCurrent().key : null;
@@ -2228,34 +2421,9 @@
       refreshLightboxAfterDelete(previousKey, oldIndex);
     }
 
-    function clearPendingDelete() {
-      if (!pendingDelete) return;
-      clearTimeout(pendingDelete.timer);
-      document.querySelectorAll('[data-gen-del], #gen-lb-delete').forEach((el) => {
-        if (el.dataset) delete el.dataset.confirm;
-        el.setAttribute('aria-label', tx('genDelete'));
-      });
-      pendingDelete = null;
-    }
-
     function requestDelete(item, trigger) {
       if (!item) return;
-      if (pendingDelete && pendingDelete.key === item.key) {
-        clearPendingDelete();
-        void deleteItem(item);
-        return;
-      }
-      clearPendingDelete();
-      pendingDelete = {
-        key: item.key,
-        trigger: trigger || null,
-        timer: setTimeout(clearPendingDelete, 4000),
-      };
-      if (trigger) {
-        if (trigger.dataset) trigger.dataset.confirm = '1';
-        trigger.setAttribute('aria-label', tx('genDeleteConfirm'));
-      }
-      toast(tx('genDeleteConfirm'), false);
+      openConfirm(item, trigger);
     }
 
     function blobEdges(blob) {
@@ -2334,7 +2502,7 @@
     }
 
     async function clearHistory() {
-      clearPendingDelete();
+      closeConfirm(false);
       const previousKey = lightboxCurrent() ? lightboxCurrent().key : null;
       const oldIndex = state.lightboxIndex;
       const ok = await historyClearAll();
@@ -2435,7 +2603,7 @@
     }
 
     function newSession() {
-      clearPendingDelete();
+      closeConfirm(false);
       if (els.prompt) els.prompt.value = '';
       if (els.negative) els.negative.value = '';
       state.prefill = null;
@@ -2626,12 +2794,6 @@
             || (els.advancedPanel && els.advancedPanel.contains(target));
           if (!inside) setAdvanced(false);
         }
-        if (pendingDelete) {
-          const deleteControl = target && target.closest
-            ? target.closest('[data-gen-del], #gen-lb-delete')
-            : null;
-          if (!deleteControl) clearPendingDelete();
-        }
       }, true);
       on(els.newSession, 'click', (event) => {
         event.preventDefault();
@@ -2761,6 +2923,18 @@
         requestDelete(lightboxCurrent(), els.lbDelete);
       });
       on(els.spendLimit, 'change', () => void commitSpendLimit());
+      on(els.confirmCancel, 'click', () => closeConfirm(true));
+      on(els.confirmDelete, 'click', () => {
+        const item = state.confirmItem;
+        closeConfirm(false);
+        if (item) void deleteItem(item);
+      });
+      on(els.confirm, 'click', (event) => {
+        if (event.target === els.confirm
+          || (event.target.closest && event.target.closest('[data-gen-confirm-close]'))) {
+          closeConfirm(true);
+        }
+      });
       on(els.drawer, 'click', (event) => {
         if (event.target === els.drawer || (event.target.closest && event.target.closest('[data-gen-drawer-close]'))) {
           setDrawer(false);
@@ -2768,6 +2942,16 @@
       });
       on(document, 'keydown', (event) => {
         if (!mounted) return;
+        if (state.confirmOpen) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeConfirm(true);
+          } else if (event.key === 'Tab') {
+            trapConfirmFocus(event);
+          }
+          return;
+        }
         if (state.lightboxOpen && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
           event.preventDefault();
           event.stopPropagation();
@@ -2775,7 +2959,6 @@
           return;
         }
         if (event.key === 'Escape') {
-          if (pendingDelete) clearPendingDelete();
           if (state.lightboxOpen) {
             event.preventDefault();
             event.stopPropagation();

@@ -1302,6 +1302,12 @@
     if (marks[name]) marks[name].play();
     document.dispatchEvent(new CustomEvent('realmedia:view', { detail: name }));
     syncGenerate(name);
+    // Generate owns its viewport (100dvh, overflow hidden); its textareas, menus,
+    // sheet, drawer and lightbox scroll natively. Leaving the page-level wheel
+    // interceptor armed here would swallow a real mouse wheel's steps before the
+    // scroll container ever sees them (a trackpad passes its own check, which is
+    // why the bug only showed with a mouse).
+    if (name === 'generate') smooth.stop();
     homeFrames.forEach((f) => f.set(false)); // a hidden window gets no pointerleave
     reels.forEach(({ view: v, r }) => {
       if (v !== name) r.stop();
@@ -1390,7 +1396,7 @@
     await wipe(origin, true);
     if (covered) await covered();
     show(name);
-    smooth.start();
+    if (name !== 'generate') smooth.start();
     smooth.to(name === 'prompt' ? scrollMemo.prompt || 0 : 0, true);
     await wipe(origin, false);
     going = false;

@@ -262,7 +262,11 @@ html[data-active-view="generate"] .lang { display: none; }
 @keyframes genScan { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: -60% 0; mask-position: -60% 0; } }
 .gen-cell__running, .gen-cell__error, .gen-cell__done { display: none; }
 .gen-cell[data-state="running"] .gen-cell__running { position: absolute; inset: 0; z-index: 2; display: grid; align-content: end; gap: 7px; padding: 13px; }
-.gen-cell__elapsed { justify-self: end; display: block; width: auto; height: auto; max-width: 100%; color: var(--fg); }
+.gen-cell__elapsed { justify-self: end; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font: 300 18px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--fg); white-space: nowrap; }
+.gen-cell__elapsed-text { color: var(--fg); }
+.gen-cell__pips { display: inline-flex; align-items: center; gap: 3px; }
+.gen-cell__pips i { width: 3px; height: 3px; background: var(--fg-3); }
+.gen-cell__pips[data-step="0"] i:nth-child(1), .gen-cell__pips[data-step="1"] i:nth-child(2), .gen-cell__pips[data-step="2"] i:nth-child(3), .gen-cell__pips[data-step="3"] i:nth-child(4) { background: var(--led-on); }
 .gen-progress { appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: 0; overflow: hidden; background: var(--line); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); }
 .gen-progress::-webkit-progress-bar { background: var(--line); }
 .gen-progress::-webkit-progress-value { background: var(--fg); transition: width .4s ease; }

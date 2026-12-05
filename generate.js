@@ -266,121 +266,28 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
   }
 
-  // The generator's clock borrows the site's 5x7 dot numerals: every cell is
-  // itself a 3x3 patch of dots. Kept local so generate.js does not depend on
-  // app.js internals; digits match the wordmark artwork.
-  const ELAPSED_CELL = 2.4;
-  const ELAPSED_GAP = 1;
-  const ELAPSED_DIGITS = {
-    0: '01110100011001110101110011000101110',
-    1: '00100011000010000100001000010001110',
-    2: '01110100010000100010001000100011111',
-    3: '11111000100010000010000011000101110',
-    4: '00010001100101010010111110001000010',
-    5: '11111100001111000001000011000101110',
-    6: '00110010001000011110100011000101110',
-    7: '11111000010001000100010000100001000',
-    8: '01110100011000101110100011000101110',
-    9: '01110100011000101111000010001001100',
-  };
-  const ELAPSED_COLON = [2, 4];
+  // The clock is text first: at contact-sheet scale a 5x7 dot numeral is texture,
+  // not information. The four 3px LEDs next to it tick once per second as
+  // decoration; the mono text carries the whole meaning by itself.
+  const ELAPSED_PIPS = 4;
   const MOTION_QUERY = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
-  const elapsedPainters = new WeakMap();
   const reducedMotion = () => REDUCE || !!(MOTION_QUERY && MOTION_QUERY.matches);
-  const cssColor = (name, fallback) => {
-    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return value || fallback;
-  };
 
-  function createElapsedPainter(canvas) {
-    const ctx = canvas.getContext('2d');
-    let lastKey = '';
-    let lastDpr = 0;
-    let width = 0;
-    let height = 0;
-
-    function dotPath(path, col, row, radius) {
-      const left = col * ELAPSED_CELL;
-      const top = row * ELAPSED_CELL;
-      for (let a = 0; a < 3; a += 1) {
-        for (let b = 0; b < 3; b += 1) {
-          const px = left + ((a + 0.5) * ELAPSED_CELL) / 3;
-          const py = top + ((b + 0.5) * ELAPSED_CELL) / 3;
-          path.moveTo(px + radius, py);
-          path.arc(px, py, radius, 0, Math.PI * 2);
-        }
-      }
-    }
-
-    function draw(label, seconds, force) {
-      if (!ctx) return;
-      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-      const blink = reducedMotion() || (seconds % 2 === 0);
-      const key = `${label}|${blink}`;
-      if (!force && key === lastKey && dpr === lastDpr) return;
-      lastKey = key;
-      lastDpr = dpr;
-
-      const chars = Array.from(label);
-      const cells = chars.reduce((sum, ch) => sum + (ch === ':' ? 1 : 5), 0)
-        + Math.max(0, chars.length - 1) * ELAPSED_GAP;
-      width = Math.max(1, Math.round(cells * ELAPSED_CELL));
-      height = Math.max(1, Math.round(7 * ELAPSED_CELL));
-      const pixelWidth = Math.round(width * dpr);
-      const pixelHeight = Math.round(height * dpr);
-      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-        canvas.width = pixelWidth;
-        canvas.height = pixelHeight;
-      }
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      canvas.setAttribute('aria-label', label);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-
-      const lit = new Path2D();
-      const faint = new Path2D();
-      const colon = new Path2D();
-      let x = 0;
-      chars.forEach((ch, index) => {
-        if (ch === ':') {
-          if (blink) ELAPSED_COLON.forEach((row) => dotPath(colon, x, row, ELAPSED_CELL * 0.17));
-          x += 1;
-        } else {
-          const bits = ELAPSED_DIGITS[ch] || ELAPSED_DIGITS[0];
-          for (let k = 0; k < bits.length; k += 1) {
-            const on = bits[k] === '1';
-            dotPath(on ? lit : faint, x + (k % 5), Math.floor(k / 5), ELAPSED_CELL * (on ? 0.15 : 0.07));
-          }
-          x += 5;
-        }
-        if (index < chars.length - 1) x += ELAPSED_GAP;
-      });
-
-      ctx.fillStyle = cssColor('--fg', '#ececea');
-      ctx.fill(lit);
-      ctx.fillStyle = cssColor('--led-on', '#4fbf6a');
-      ctx.fill(colon);
-      ctx.globalAlpha = 0.26;
-      ctx.fillStyle = cssColor('--fg-3', '#636360');
-      ctx.fill(faint);
-      ctx.globalAlpha = 1;
-    }
-
-    return { draw };
-  }
-
-  function paintElapsed(canvas, ms) {
-    if (!canvas || canvas.tagName !== 'CANVAS') return;
-    let painter = elapsedPainters.get(canvas);
-    if (!painter) {
-      painter = createElapsedPainter(canvas);
-      elapsedPainters.set(canvas, painter);
-    }
+  function paintElapsed(node, ms) {
+    if (!node) return;
+    const label = duration(ms);
+    const text = $('.gen-cell__elapsed-text', node);
+    const target = text || node;
+    if (target.textContent !== label) target.textContent = label;
+    if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
+    const pips = $('.gen-cell__pips', node);
+    if (!pips) return;
     const seconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    painter.draw(duration(ms), seconds, false);
+    const step = reducedMotion() ? -1 : seconds % ELAPSED_PIPS;
+    const value = String(step);
+    if (pips.dataset.step !== value) pips.dataset.step = value;
   }
 
   function cellNo(number) {
@@ -1406,10 +1313,19 @@
       label.textContent = cellNo(number);
       const running = document.createElement('div');
       running.className = 'gen-cell__running';
-      const elapsed = document.createElement('canvas');
+      const elapsed = document.createElement('span');
       elapsed.className = 'gen-cell__elapsed mono';
-      elapsed.setAttribute('role', 'img');
+      elapsed.setAttribute('role', 'timer');
       elapsed.setAttribute('aria-label', '0:00');
+      const elapsedText = document.createElement('span');
+      elapsedText.className = 'gen-cell__elapsed-text';
+      elapsedText.textContent = '0:00';
+      const pips = document.createElement('span');
+      pips.className = 'gen-cell__pips';
+      pips.dataset.step = '-1';
+      pips.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < ELAPSED_PIPS; i += 1) pips.appendChild(document.createElement('i'));
+      elapsed.append(elapsedText, pips);
       const progress = document.createElement('progress');
       progress.className = 'gen-progress';
       progress.max = 1;

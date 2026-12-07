@@ -36,7 +36,9 @@ import {
   mapLimit, parseDataUrl, redact, roundCny, sleep, sniffImageMime,
 } from '../util.mjs';
 
-const REQUEST_CONCURRENCY = 2;
+// One job's images run in parallel: the UI caps count at 4, so 6 keeps every
+// image of a single job in flight without an artificial second batch.
+const REQUEST_CONCURRENCY = 6;
 
 function headersFor(apiKey) {
   return {

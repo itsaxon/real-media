@@ -21,7 +21,8 @@
   const HISTORY_MAX = 20;
   const POLL_MS = 900;
   const COUNT_MAX = 4;
-  const MAX_ACTIVE_JOBS = 2;
+  // Mirrors server LIMITS.maxConcurrentJobs; the status bar shows n/6.
+  const MAX_ACTIVE_JOBS = 6;
   const MIN_SHEET_CELLS = 21;
   const MAX_PROMPT = 8000;
   // Contact-sheet cells can reach ~220 CSS px and are viewed at dpr 2, so a

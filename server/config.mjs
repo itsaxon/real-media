@@ -32,7 +32,7 @@ export const LIMITS = {
   pollStartMs: 1500,
   pollMaxMs: 4000,
   testTimeoutMs: 15000,
-  maxConcurrentJobs: 2,
+  maxConcurrentJobs: 6,
   maxQueuedJobs: 20,
   rateJobMax: 6,
   rateJobWindowMs: 60 * 1000,

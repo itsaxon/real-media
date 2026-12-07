@@ -70,12 +70,48 @@ Custom OpenAI-compatible providers can still be loaded from `providers.local.jso
 ## Notes
 
 - **Typography**: Inter and IBM Plex Mono are served locally from `assets/fonts/`. No font requests leave the browser.
-- **Media**: Gallery images are stored locally as original JPEGs served as-is, so the gallery runs offline and keeps every work's original aspect ratio and resolution.
+- **Media**: `media/prompt/images/` keeps the originals untouched. `media/prompt/thumbs/` holds derived WebP copies for the grid: `md` at a 960 px long edge and `sm/` at 480 px. Cards use `srcset`/`sizes`; the viewer and `shots` use the original files.
 - **Local proxy**: `serve.mjs` handles static files and `/api/*`; `server/` contains the provider adapters, job polling, spend guard and error mapping. It uses Node built-ins only.
 - **Keys**: Only `process.env` is read. `providers.local.json` contains non-secret provider configuration and is gitignored along with the runtime config.
 - **Privacy**: No analytics or beacons are loaded. `localStorage` stores language, layout, density, age confirmation and Generate preferences; generated history is kept in IndexedDB in the browser.
 - **Age-gated content**: One NSFW entry is replaced by a neutral red halftone placeholder with the same dimensions and category count. The age-gate interaction itself is fully implemented.
 - **No tracking**: There is no cookie, ad tracker or analytics service. Outside the local proxy and the provider you choose, the page sends nothing to third parties.
+
+## Performance
+
+Cold-load numbers at 1440×900 from `node tools/perf/measure.mjs` (headless Chrome, HTTP cache cleared before every scenario). Raw runs are in `tmp/perf/baseline.json` and `tmp/perf/after.json`.
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Home requests | 22 | 17 | 1.3× fewer |
+| Home transfer | 7.39 MB | 349 kB | 21.7× less |
+| Gallery requests | 36 | 33 | 1.1× fewer |
+| Gallery transfer | 19.60 MB | 774 kB | 25.9× less |
+| Gallery first-screen images decoded | 2.14 s | 2.08 s | unchanged (intro wait dominates) |
+| DOMContentLoaded / load (gallery) | 90 / 99 ms | 90 / 101 ms | unchanged |
+| LCP (gallery) | 296 ms | 288 ms | unchanged |
+| Detail stage visible | 42 ms | 41 ms | unchanged |
+| Detail original on `#v-img` | 47 ms | 952 ms | see note |
+| Generate view visible | 660 ms | 648 ms | unchanged (620 ms wipe) |
+| Wordmark / gallery frames | 16.66 ms, 0 drops | 16.67 ms, 0–1 drops | 60 fps both |
+
+The detail number moved because the baseline had already downloaded that work's 1.3 MB original for the home reel; the optimized page shows the card thumb at 41 ms and swaps the original after the existing 860 ms opening zoom (the local file transfer itself is ~5 ms). Generate is gated by the intentional 620 ms dot wipe; only its script transfer fell (156 kB → 37 kB).
+
+**First-screen budget.** Home is ~349 kB and makes no gallery-image request: only four `sm` copies feed the Prompt window's dot preview. The gallery is ~774 kB, including the local `/api/prompts/local` JSON (~114 kB in this development setup; absent on static hosting).
+
+**Image strategy.** Originals are untouched. `python tools/perf/make-thumbs.py` (Pillow is needed only to rebuild) writes `media/prompt/thumbs/<name>.webp` (960 px long edge) and `.../sm/<name>.webp` (480 px), WebP quality 82. `works.js` points `thumb` at the md file and keeps `image` as the original; `app.js` builds `srcset` from the real widths (≈270w / ≈540w for 9:16), sets `sizes` from the laid-out card, marks the first eight cards `fetchpriority="high"` and leaves the rest `loading="lazy"`. Card URLs are only assigned once the Prompt view is visible, so the hidden gallery cannot fetch anything on Home. The viewer and `shots` still use originals.
+
+**Cache and compression.** `serve.mjs` serves Brotli/gzip for HTML/CSS/JS/JSON/SVG (quality 6, cached in memory after the first hit), adds an ETag and answers `If-None-Match` with 304. HTML is `no-cache`; unfingerprinted assets get `max-age=3600`; only a name with a content fingerprint gets `max-age=31536000, immutable`. Images and woff2 files are not recompressed. GitHub Pages controls its own headers, so the portable gain is the 16.8× smaller image set (25 originals: 21.75 MB; all derived md + sm: 1.29 MB), not the local cache policy.
+
+**Animation.** Each dot canvas reads its colour once per build instead of every frame, frames stop when their view is hidden (rAF pauses natively in a hidden tab), and the halftone worker waits for the `<img>` decode before its `force-cache` fetch so the same file is not downloaded twice. Home reel previews load on `prime()`/hover, not at page load.
+
+Reproduce:
+
+```bash
+node tools/perf/measure.mjs --out tmp/perf/after.json --label after   # needs PORT=4198 server
+node tools/perf/regress.mjs --port 4198                              # functional assertions
+python tools/perf/make-thumbs.py                                     # rebuild derived images
+```
 
 ## Structure
 
@@ -91,7 +127,9 @@ real-media/
 ├── data.js                      # site copy
 ├── i18n.js                      # EN / JA / ZH interface dictionary
 ├── prompts/                     # EN + JA prompt translations (lazy loaded)
-├── media/prompt/images/         # five original JPEGs (1–5) plus 22 normalized work-NN.jpg renders, served as-is; 25 works hold 27 renders
+├── media/prompt/images/         # five original JPEGs (1–5) plus 22 normalized work-NN.jpg renders, served as-is
+├── media/prompt/thumbs/         # derived WebP grid copies: md at 960 px, sm/ at 480 px long edge
+├── tools/perf/                  # thumbnail builder, cold-load benchmark, functional regression
 ├── assets/fonts/                # local woff2 files
 ├── serve.mjs                    # static server + local /api proxy
 ├── server/                      # provider adapters, jobs, spend and rate limits

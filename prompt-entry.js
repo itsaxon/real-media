@@ -257,7 +257,9 @@
   });
 
   window.REAL_MEDIA_PROMPT_FORMAT = formatPrompt;
-  document.addEventListener('realmedia:view', () => { void load(); });
-  document.addEventListener('DOMContentLoaded', load);
-  if (document.readyState !== 'loading') load();
+  // One fetch on first paint (it decides whether the local entry link is shown) and one on entering
+  // the entry view. Every view change used to re-download the same 100 kB JSON.
+  document.addEventListener('realmedia:view', (event) => { if (event.detail === 'prompt-entry') void load(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load, { once: true });
+  else void load();
 })();

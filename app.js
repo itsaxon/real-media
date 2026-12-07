@@ -135,9 +135,12 @@
   }
   loadPrompts(I18N.lang);
 
+  // The derived files have fixed long edges (480 and 960). Advertise their real widths so the
+  // browser's density choice matches the pixels instead of an assumed 720px thumb.
   function halfSet(w) {
-    const tw = Math.min(w.width, w.width > w.height ? 1280 : 720);
-    return `${w.thumb.replace('/thumbs/', '/thumbs/sm/')} ${Math.round(tw * 2 / 3)}w, ${w.thumb} ${tw}w`;
+    const long = Math.max(w.width, w.height);
+    const widthAt = (edge) => Math.round(w.width * Math.min(edge, long) / long);
+    return `${w.thumb.replace('/thumbs/', '/thumbs/sm/')} ${widthAt(480)}w, ${w.thumb} ${widthAt(960)}w`;
   }
 
   // display numbers run 001, 002 ... over real works in list order; empty slots get none
@@ -352,7 +355,7 @@
     }
     el.innerHTML = `
       <div class="card">
-        <div class="card__media" style="background-color:${esc(w.color)}"><picture>${w.avifset ? '<source type="image/avif">' : ''}<img alt="${esc(w.title)}" loading="lazy" decoding="async" draggable="false"></picture></div>
+        <div class="card__media" style="background-color:${esc(w.color)}"><picture>${w.avifset ? '<source type="image/avif">' : ''}<img alt="${esc(w.title)}" loading="lazy"${w.n <= 8 ? ' fetchpriority="high"' : ''} decoding="async" draggable="false"></picture></div>
         <span class="card__num" aria-hidden="true">${w.no}</span>
         ${w.ref ? '<span class="card__ref" aria-hidden="true">REF</span>' : ''}
         <button class="card__open" type="button" aria-label="${esc(tx('openWork', { no: w.no, title: w.title }))}"></button>
@@ -383,12 +386,25 @@
       cell.media.classList.add('is-loaded');
     };
     cell.img.addEventListener('error', failed, { once: true });
-    // a card with a smaller copy gets its image in layout(), once its width is known
-    if (!w.srcset) cell.img.src = w.thumb;
+    // Nothing with a network URL is requested while the gallery view is hidden: Chrome eagerly
+    // fetches a lazy image whose subtree is display:none. The first screen is primed by intro() and
+    // show('prompt') through loadCard(); a placeholder data URL is inline and safe to set now.
+    if (!w.srcset && /^data:/.test(w.thumb)) cell.img.src = w.thumb;
     grid.appendChild(el);
     byId.set(w.id, cell);
     return cell;
   });
+
+  // Point a card at its derived copies once the gallery is on screen. sizes starts at the desktop
+  // card width so priming the first screen cannot fetch a file the layout will not use.
+  function loadCard(c, sizes = 540) {
+    if (!c || !c.img || !c.w.srcset || c.img.srcset) return;
+    c.img.sizes = `${sizes}px`;
+    if (c.avif) c.avif.sizes = c.img.sizes;
+    if (c.avif) c.avif.srcset = c.w.avifset;
+    c.img.srcset = c.w.srcset;
+    c.img.src = c.w.thumb;
+  }
 
   /* ---------- layouts ---------- */
   const LAYOUTS = [
@@ -482,15 +498,12 @@
       c.el.style.height = `${c.h}px`;
       c.el.style.transform = `translate3d(${c.x}px, ${c.y}px, 0)`;
       // the image covers the card: tell the browser how wide it will be drawn so it can pick the smaller copy
-      if (c.img && c.w.srcset) {
-        c.img.sizes = `${Math.ceil(Math.max(w, h / c.w.ratio))}px`;
+      if (c.img && c.w.srcset && w > 0) {
+        const slot = Math.ceil(Math.max(w, h / c.w.ratio));
+        c.img.sizes = `${slot}px`;
         if (c.avif) c.avif.sizes = c.img.sizes;
-        // set before the first real width and the browser fetches the large copy as well
-        if (!c.img.srcset && w > 0) {
-          if (c.avif) c.avif.srcset = c.w.avifset;
-          c.img.srcset = c.w.srcset;
-          c.img.src = c.w.thumb;
-        }
+        // only when the gallery is the visible view; otherwise stay off the network entirely
+        if (view === 'prompt') loadCard(c, slot);
       }
       c.placed = true;
     });
@@ -820,14 +833,14 @@
     const shots = shotsOf(w);
     const shot = shots[Math.min(vShot, shots.length - 1)];
     const meta = [];
-    if (w.params.Model) meta.push(['model', modelLabel(w.params.Model)]);
-    meta.push(['size', shot.px ? `${ratioName(shot.ratio)} · ${shot.px}` : ratioName(shot.ratio)]);
+    if (w.params.Model) meta.push(['meta.Model', modelLabel(w.params.Model)]);
+    meta.push(['genSize', shot.px ? `${ratioName(shot.ratio)} · ${shot.px}` : ratioName(shot.ratio), 'size']);
     const ref = w.ref ? `<div class="meta__ref">
         <button class="ref__thumb" type="button" aria-pressed="${vRef}" aria-label="${esc(tx('viewRef'))}"><img src="${esc(w.ref.thumb || w.ref.file)}" alt="" draggable="false"></button>
         <div class="ref__txt"><dt>${esc(tx('ref'))}</dt><dd>${w.ref.width} × ${w.ref.height} · ${esc(w.ref.kind)}</dd></div>
         <a class="ref__dl" href="${esc(w.ref.file)}" download="${esc(`${w.no}-reference.${w.ref.kind.toLowerCase()}`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7 11l5 5 5-5M5.5 19.5h13"/></svg>${esc(tx('download'))}</a>
       </div>` : '';
-    $('#v-meta').innerHTML = meta.map(([k, v]) => `<div${k === 'size' ? ' data-meta="size"' : ''}><dt>${esc(tx(k))}</dt><dd>${esc(v)}</dd></div>`).join('') + ref;
+    $('#v-meta').innerHTML = meta.map(([k, v, key]) => `<div${key ? ` data-meta="${key}"` : ''}><dt>${esc(tx(k))}</dt><dd>${esc(v)}</dd></div>`).join('') + ref;
     renderShots(c);
     vCopy.classList.remove('is-done');
   }
@@ -851,16 +864,25 @@
     const t = $('.ref__thumb', vBody);
     if (t) t.setAttribute('aria-pressed', 'false');
     // the copy the card already has on screen is decoded and ready, so the zoom starts with a picture
-    vImg.src = (vShot === 0 && c.img && c.img.currentSrc) || shot.thumb || shot.full;
+    const initial = (vShot === 0 && c.img && c.img.currentSrc) || shot.thumb || shot.full;
+    vImg.src = initial;
     vImg.alt = w.title;
     frame.style.backgroundColor = w.color || '';
-    if (shot.full !== shot.thumb) {
+    // The card may show a derived thumb while the shot is the original file; the paths, not the
+    // shot's own thumb field, decide whether a full-size upgrade is still needed.
+    const fullUrl = new URL(shot.full, document.baseURI).href;
+    if (new URL(initial, document.baseURI).href !== fullUrl) {
       const im = new Image();
       im.src = shot.full;
-      // swapping in a large image mid-zoom repaints the moving frame; wait until it has landed
-      Promise.all([im.decode(), vZoom]).then(() => { if (current() === c && !vRef && shot === shotsOf(w)[vShot]) vImg.src = shot.full; }).catch(() => {});
+      // swapping in a large image mid-zoom repaints the moving frame; wait until it has landed.
+      // The other renders are warmed after that, so they do not compete with the picture on stage.
+      Promise.all([im.decode(), vZoom])
+        .then(() => { if (current() === c && !vRef && shot === shotsOf(w)[vShot]) vImg.src = shot.full; })
+        .catch(() => {})
+        .finally(() => preloadShots(c));
+    } else {
+      preloadShots(c);
     }
-    preloadShots(c);
   }
 
   // every other render of this work sits in memory before it is asked for
@@ -1491,12 +1513,14 @@
     const text = shape ? '' : word.toUpperCase();
     const FONT = (fs) => `700 ${fs}px Inter, "Helvetica Neue", sans-serif`;
     let xs, ys, ox, oy, sc, seed, n = 0, W = 0, H = 0, dpr = 1, step = 6, r0 = 2;
-    let raf = 0, t0 = 0, built = false;
+    let raf = 0, t0 = 0, built = false, fg = '#ececea';
+    const hostView = cv.closest('[data-view]');
     const ptr = { x: -1e4, y: -1e4 };
 
     function build() {
       W = cv.clientWidth;
       if (!W) return;
+      fg = getComputedStyle(cv).color; // once per build, never inside the frame loop
       dpr = Math.min(2, devicePixelRatio || 1);
       const o = document.createElement('canvas').getContext('2d');
       let fs = 100, k = 0;
@@ -1545,13 +1569,14 @@
 
     function frame(t) {
       raf = 0;
+      if (hostView && hostView.hidden) return; // a view that is gone has no dots to animate
       // print in from left to right on first show
       const p = REDUCE ? 2 : (t - t0) / 1400;
       const R = step * 15;
       let moving = p < 1.25;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = getComputedStyle(cv).color;
+      ctx.fillStyle = fg;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const show = clamp((p - (xs[i] / W) * 0.75 - seed[i] * 0.25) * 6, 0, 1);
@@ -1719,22 +1744,23 @@ onmessage = async (e) => {
       const t0 = performance.now();
       // the photo waits behind the plain dot screen for its own dots, but not for long (a slow phone)
       c.media.classList.add('is-developing');
-      const giveUp = setTimeout(() => c.media.classList.remove('is-developing'), delay + 700);
-      // the worker reads the picture itself; drawn here, it is decoded off the main thread first,
-      // or drawing it into the canvas would decode it right there, mid-scroll
+      // Decode first, then let the worker read the picture from the HTTP cache: fetching from the
+      // worker at the same time as the <img> downloaded the same file twice (seen in the baseline).
       const decoded = c.img.decode().catch(() => {});
-      (dotWorker ? Promise.resolve() : decoded)
-        .then(() => halftoneLater(c.img, c.cw || c.media.clientWidth, c.h || c.media.clientHeight, 7))
-        .then((cv) => {
-          clearTimeout(giveUp);
-          if (!cv || !c.media.classList.contains('is-developing')) { c.media.classList.remove('is-developing'); return; }
-          cv.className = 'card__dots';
-          c.media.appendChild(cv);
-          setTimeout(() => {
-            c.media.classList.remove('is-developing');
-            setTimeout(() => cv.remove(), 900);
-          }, Math.max(160, t0 + delay + 260 - performance.now()));
-        });
+      decoded.then(() => {
+        const giveUp = setTimeout(() => c.media.classList.remove('is-developing'), delay + 700);
+        return halftoneLater(c.img, c.cw || c.media.clientWidth, c.h || c.media.clientHeight, 7)
+          .then((cv) => {
+            clearTimeout(giveUp);
+            if (!cv || !c.media.classList.contains('is-developing')) { c.media.classList.remove('is-developing'); return; }
+            cv.className = 'card__dots';
+            c.media.appendChild(cv);
+            setTimeout(() => {
+              c.media.classList.remove('is-developing');
+              setTimeout(() => cv.remove(), 900);
+            }, Math.max(160, t0 + delay + 260 - performance.now()));
+          });
+      });
     };
     if (c.img.complete && c.img.naturalWidth) start();
     else c.img.addEventListener('load', () => { delay = 0; start(); }, { once: true });
@@ -1851,7 +1877,8 @@ onmessage = async (e) => {
     im.decoding = 'async';
     im.onload = () => res(im);
     im.onerror = () => res(null);
-    im.src = w.thumb;
+    // the window tiles are small: use the 480px copy, never the 960px gallery thumb
+    im.src = w.srcset ? w.srcset.split(' ')[0] : w.thumb;
   });
   const shuffled = (list) => {
     const a = list.slice();
@@ -1864,22 +1891,27 @@ onmessage = async (e) => {
     const pool = shuffled(list);
     let at = 0, gen = 0, timer = 0, next = null, playing = false;
     const prep = () => {
+      if (next) return next;
       const batch = tiles.map(() => pool[at++ % pool.length]);
-      next = Promise.all(batch.map(loadThumb));
+      const p = Promise.all(batch.map(loadThumb));
+      next = p;
+      p.then(() => { if (next === p) next = null; });
+      return p;
     };
 
     const put = (tile, img, dev) => frameIn(tile, img, dev, () => playing);
 
     async function play() {
       const g = gen;
-      const imgs = await next;
+      const imgs = await prep();
       if (g !== gen) return;
       prep();
       imgs.forEach((img, i) => { if (img) setTimeout(() => { if (g === gen) put(tiles[i], img, true); }, REDUCE ? 0 : i * 80); });
       timer = setTimeout(play, REDUCE ? 5000 : 2200);
     }
 
-    prep();
+    // No batch is fetched while these windows sit hidden on Home: their pictures load when the
+    // Prompt view is shown (prime) or the window is first hovered (start).
     let primed = false;
     return {
       // the first batch sits in the window from the start, still undeveloped
@@ -1887,9 +1919,9 @@ onmessage = async (e) => {
         if (primed || !tiles[0].clientWidth) return;
         primed = true;
         const g = gen;
-        next.then((imgs) => {
+        prep().then((imgs) => {
           if (g !== gen) return;
-          prep();
+          // the next batch starts only when the window is hovered or the reel plays
           imgs.forEach((img, i) => { if (img) put(tiles[i], img, false); });
         });
       },
@@ -1897,6 +1929,7 @@ onmessage = async (e) => {
         if (playing) return;
         playing = true;
         gen++;
+        prep();
         view.classList.add('is-playing');
         const shown = tiles.map((t) => t.lastElementChild).filter(Boolean);
         shown.forEach((l, i) => setTimeout(() => { if (playing) l.classList.add('is-photo'); }, REDUCE ? 0 : i * 80));
@@ -2330,6 +2363,9 @@ onmessage = async (e) => {
       history.replaceState({ view: 'home' }, '', hrefOf('home'));
       route.view = 'home';
     }
+    // Start only the cards that can be on the first screen, so Prompt can show real pictures while
+    // the intro runs without waiting for the lazy loader. 540px matches the md candidate layout picks.
+    if (route.view === 'prompt') cells.filter((c) => c.img && !c.w.slot).slice(0, 8).forEach((c) => loadCard(c, 540));
     layout(false);
     // lazy images inside a hidden view never load, so only wait for them when Prompt opens first
     const first = (route.view === 'prompt' ? cells : []).filter((c) => c.img).slice(0, 8).map((c) => (c.img.complete ? null : new Promise((r) => {

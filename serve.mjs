@@ -2,7 +2,7 @@
 /**
  * Zero-dependency server for REAL MEDIA.
  *
- *   Static files:  GET/HEAD, MIME + cache behaviour unchanged.
+ *   Static files:  GET/HEAD, MIME, ETag + gzip/brotli for text, long cache for fingerprinted names.
  *   Local proxy:   /api/* → server/api.mjs (generation providers live there).
  *
  *   node serve.mjs            -> http://127.0.0.1:4173
@@ -13,9 +13,10 @@
  * logs, disk or git. See server/adapters/* for verified upstream endpoints.
  */
 import http from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { handleApi } from './server/api.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -38,6 +39,41 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+// Text is compressed on the fly and kept in memory; binary formats are already compressed.
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt']);
+// Only a name that already carries a content fingerprint may be cached as immutable.
+const FINGERPRINT = /\.[0-9a-f]{8,}\.[a-z0-9]+$/i;
+const COMPRESS_MIN = 1024;
+const compressed = new Map();
+const COMPRESS_CACHE_MAX = 64;
+
+function encodingFor(req) {
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (/\bbr\b/.test(ae)) return 'br';
+  if (/\bgzip\b/.test(ae)) return 'gzip';
+  return '';
+}
+
+function compressedBody(full, info, ext, encoding) {
+  if (!encoding || !COMPRESSIBLE.has(ext) || info.size < COMPRESS_MIN) return null;
+  const key = `${full}\0${info.size}\0${Math.floor(info.mtimeMs)}\0${encoding}`;
+  const hit = compressed.get(key);
+  if (hit) return hit;
+  const raw = readFileSync(full);
+  const out = encoding === 'br'
+    ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
+    : gzipSync(raw, { level: 6 });
+  if (compressed.size >= COMPRESS_CACHE_MAX) compressed.clear();
+  compressed.set(key, out);
+  return out;
+}
+
+function cacheControl(ext, full) {
+  if (ext === '.html') return 'no-cache';
+  if (FINGERPRINT.test(full)) return 'public, max-age=31536000, immutable';
+  return 'public, max-age=3600';
+}
 
 function resolveRequest(url) {
   let pathname;
@@ -100,15 +136,30 @@ const server = http.createServer(async (req, res) => {
   function send(full, info) {
     const ext = extname(full).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
+    const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
     const headers = {
       'Content-Type': type,
-      'Content-Length': info.size,
-      // HTML/JS/CSS/JSON stay fresh while editing; media and fonts can cache for a day.
-      'Cache-Control': ['.html', '.js', '.css', '.json'].includes(ext)
-        ? 'no-cache'
-        : 'public, max-age=86400',
+      'Cache-Control': cacheControl(ext, full),
+      ETag: etag,
       'X-Content-Type-Options': 'nosniff',
     };
+    if (COMPRESSIBLE.has(ext)) headers.Vary = 'Accept-Encoding';
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    const encoding = encodingFor(req);
+    const packed = compressedBody(full, info, ext, encoding);
+    if (packed) {
+      headers['Content-Encoding'] = encoding;
+      headers['Content-Length'] = packed.length;
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') { res.end(); return; }
+      res.end(packed);
+      return;
+    }
+    headers['Content-Length'] = info.size;
     res.writeHead(200, headers);
     if (req.method === 'HEAD') { res.end(); return; }
     createReadStream(full).pipe(res);

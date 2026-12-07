@@ -190,6 +190,11 @@ export function enqueueJob({
     providerId: provider.id,
     modelId: model.id,
     count: params.count,
+    // Kept for gallery sync: the original prompt and display name are not part
+    // of the public job payload, and they must survive until the user syncs.
+    params: { ...params },
+    modelLabel: model.label,
+    providerLabel: provider.label,
     // Server-generated base seed for internal records (never sent to Ark).
     // Multi-image adapters use seed + index per upstream call.
     seed: params.seed ?? null,
@@ -242,6 +247,27 @@ export function getJobImage(id, index) {
   const image = job.images[index];
   if (!image) return null;
   return image;
+}
+
+/**
+ * Source data for POST /api/gallery/sync. Mirrors getJobImageMeta but adds
+ * the prompt and model label kept on the job; never exposed by GET /api/jobs.
+ */
+export function getJobSyncMeta(id, index) {
+  const job = jobs.get(id);
+  if (!job) return null;
+  const image = job.images[index];
+  if (!image) return null;
+  return {
+    state: job.state,
+    image,
+    prompt: job.params && typeof job.params.prompt === 'string'
+      ? job.params.prompt
+      : '',
+    modelLabel: job.modelLabel || '',
+    modelId: job.modelId || '',
+    index,
+  };
 }
 
 export function cancelJob(id) {

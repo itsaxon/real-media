@@ -28,6 +28,10 @@
   // 360px thumb was being upscaled. 1280px covers the cell at any dpr.
   const THUMB_MAX_EDGE = 1280;
   const THUMB_QUALITY = 0.88;
+  // Gallery sync thumbs: the site's derived files use 960 / 480 long edges at q82.
+  const SYNC_THUMB_MD = 960;
+  const SYNC_THUMB_SM = 480;
+  const SYNC_THUMB_QUALITY = 0.82;
   const PROMPT_HEIGHT_KEY = 'realmedia.gen.promptHeight';
   const PROTOCOLS = ['ark-images', 'openai-images'];
   // Custom providers must supply exact sizes to the server. When the compact
@@ -103,6 +107,7 @@
     lbPrev: 'gen-lb-prev',
     lbNext: 'gen-lb-next',
     lbDelete: 'gen-lb-delete',
+    lbSync: 'gen-lb-sync',
     lbClose: 'gen-lb-close',
     drawer: 'gen-drawer',
     drawerClose: 'gen-drawer-close',
@@ -416,6 +421,51 @@
     }
   }
 
+  function blobDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('read-failed'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  /** Draw one canvas, encode WebP, then release the canvas immediately. */
+  function webpThumbDataUrl(bitmap, maxEdge) {
+    return new Promise((resolve, reject) => {
+      const longEdge = Math.max(bitmap.width, bitmap.height);
+      if (!longEdge) {
+        reject(new Error('empty-bitmap'));
+        return;
+      }
+      const scale = maxEdge / longEdge;
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        canvas.width = 0;
+        canvas.height = 0;
+        reject(new Error('no-canvas'));
+        return;
+      }
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      canvas.toBlob((blob) => {
+        canvas.width = 0;
+        canvas.height = 0;
+        if (!blob) {
+          reject(new Error('encode-failed'));
+          return;
+        }
+        blobDataUrl(blob).then(resolve, reject);
+      }, 'image/webp', SYNC_THUMB_QUALITY);
+    });
+  }
+
   async function copyText(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -438,6 +488,19 @@
     if (window.RealMedia && typeof window.RealMedia.toast === 'function') {
       window.RealMedia.toast(message, isError);
     }
+  }
+
+  // The PROMPT grid is built once during page start, so a newly synced work is
+  // not in the DOM yet. Never reload under the user: wait until PROMPT opens.
+  let galleryNeedsRefresh = false;
+
+  // works.js is served with max-age=3600. Warm it with a cache-bypassing fetch
+  // before reloading, otherwise the new work is missing from the fresh page.
+  async function reloadAfterGallerySync() {
+    try {
+      await fetch('works.js', { cache: 'reload' });
+    } catch (_) { /* reload anyway; the next navigation can retry */ }
+    location.reload();
   }
 
   function createController(root) {
@@ -475,6 +538,10 @@
       drawerOpen: false,
       drawerReturn: null,
       history: [],
+      // Gallery sync state keyed by `${jobId}:${imageIndex}`.
+      synced: Object.create(null),
+      syncing: new Set(),
+      stale: new Set(),
       lastError: null,
       lastErrorDetail: null,
       prefill: null,
@@ -1363,6 +1430,14 @@
       image.loading = 'lazy';
       image.decoding = 'async';
       done.appendChild(image);
+      const sync = document.createElement('button');
+      sync.type = 'button';
+      sync.className = 'gen-cell__sync';
+      sync.dataset.genSync = '1';
+      sync.setAttribute('aria-label', tx('genSync'));
+      sync.title = `${tx('genSync')} · ${tx('genSyncHint')}`;
+      sync.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8.5 10.5L12 14l3.5-3.5M5 17v3h14v-3"/></svg>';
+      done.appendChild(sync);
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'gen-cell__del';
@@ -1383,6 +1458,7 @@
         retry,
         done,
         image,
+        sync,
       };
     }
 
@@ -1390,7 +1466,8 @@
       const cell = shell.cell;
       const image = shell.image;
       cell.dataset.cellKey = item.key;
-      const del = $('[data-gen-del]', cell);
+      const sync = shell.sync || $('[data-gen-sync]', cell);
+      updateCellSync(sync, item);
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
       cell.setAttribute('aria-label', `${tx('genOutput')} ${cell.dataset.cellNo} · ${item.modelLabel || ''}`);
@@ -1400,6 +1477,9 @@
       image.src = fullSrc || thumbSrc;
       image.alt = String(item.prompt || '').slice(0, 160);
       image.addEventListener('error', () => {
+        // A dead /api/jobs URL means the in-memory original is gone: the sync
+        // button cannot work, even if the stored thumbnail still renders.
+        markSyncStale(item);
         if (!thumbSrc || image.getAttribute('src') === thumbSrc) return;
         image.src = thumbSrc;
       }, { once: true });
@@ -1585,6 +1665,204 @@
       return String((item && item.negative) || (item && item.payload && item.payload.negative) || '');
     }
 
+    function syncKey(item) {
+      if (!item || !item.jobId) return '';
+      return `${item.jobId}:${Number(item.imageIndex) || 0}`;
+    }
+
+    function updateCellSync(button, item) {
+      if (!button) return;
+      const key = syncKey(item);
+      button.hidden = !key;
+      if (!key) {
+        button.removeAttribute('data-sync-key');
+        button.removeAttribute('data-work-id');
+        button.classList.remove('is-synced', 'is-syncing', 'is-stale');
+        button.disabled = false;
+        return;
+      }
+      const workId = state.synced[key] || '';
+      const stale = state.stale.has(key);
+      const syncing = state.syncing.has(key);
+      button.dataset.syncKey = key;
+      button.classList.toggle('is-synced', !!workId);
+      button.classList.toggle('is-syncing', syncing);
+      button.classList.toggle('is-stale', stale && !workId);
+      button.disabled = syncing || (stale && !workId);
+      button.setAttribute('aria-busy', syncing ? 'true' : 'false');
+      let label;
+      if (workId) {
+        button.dataset.workId = String(workId);
+        label = tx('genSynced', { id: workId });
+      } else {
+        button.removeAttribute('data-work-id');
+        label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
+      }
+      button.setAttribute('aria-label', label);
+      button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
+    }
+
+    function updateLightboxSync(item) {
+      const button = els.lbSync;
+      if (!button) return;
+      const key = syncKey(item);
+      button.hidden = !key;
+      if (!key) {
+        button.removeAttribute('data-sync-key');
+        button.removeAttribute('data-work-id');
+        button.classList.remove('is-synced', 'is-syncing', 'is-stale');
+        button.disabled = true;
+        return;
+      }
+      const workId = state.synced[key] || '';
+      const stale = state.stale.has(key);
+      const syncing = state.syncing.has(key);
+      button.dataset.syncKey = key;
+      button.classList.toggle('is-synced', !!workId);
+      button.classList.toggle('is-syncing', syncing);
+      button.classList.toggle('is-stale', stale && !workId);
+      button.disabled = syncing || (stale && !workId);
+      button.setAttribute('aria-busy', syncing ? 'true' : 'false');
+      let label;
+      if (workId) {
+        button.dataset.workId = String(workId);
+        label = tx('genSynced', { id: workId });
+      } else {
+        button.removeAttribute('data-work-id');
+        label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
+      }
+      button.textContent = label;
+      button.setAttribute('aria-label', label);
+      button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
+    }
+
+    function refreshSyncButtons() {
+      const items = new Map(doneItems().map((item) => [item.key, item]));
+      $$('[data-gen-cell][data-cell-key]', els.sheet || root).forEach((cell) => {
+        const button = $('[data-gen-sync]', cell);
+        if (!button) return;
+        updateCellSync(button, items.get(cell.dataset.cellKey) || null);
+      });
+      if (state.lightboxOpen) updateLightboxSync(lightboxCurrent());
+    }
+
+    function markSyncStale(item) {
+      const key = syncKey(item);
+      if (!key || state.synced[key]) return;
+      state.stale.add(key);
+      refreshSyncButtons();
+    }
+
+    function addGalleryWork(work) {
+      if (!work) return;
+      const list = (window.GALLERY && Array.isArray(window.GALLERY.works))
+        ? window.GALLERY.works
+        : (Array.isArray(window.GALLERY_WORKS) ? window.GALLERY_WORKS : null);
+      if (!list) return;
+      if (list.some((row) => row && String(row.id) === String(work.id))) return;
+      list.push(work);
+    }
+
+    async function loadSyncedWorks() {
+      try {
+        const data = await api('/api/gallery/synced');
+        if (!mounted) return;
+        const works = data && data.works && typeof data.works === 'object' ? data.works : {};
+        state.synced = Object.create(null);
+        Object.entries(works).forEach(([key, id]) => {
+          if (id != null) state.synced[key] = String(id);
+        });
+        refreshSyncButtons();
+      } catch (_) { /* an older server without the route: leave buttons unsynced */ }
+    }
+
+    async function syncItem(item) {
+      const key = syncKey(item);
+      if (!key) return;
+      if (state.stale.has(key)) {
+        toast(tx('genSyncStale'), true);
+        return;
+      }
+      const already = state.synced[key];
+      if (already) {
+        // Synced work: the button becomes a link to its gallery entry. The
+        // PAGE grid was built before this work existed, so a pending refresh
+        // must reload once; otherwise the hash routes to the existing cell.
+        const hash = `#${encodeURIComponent(already)}`;
+        if (galleryNeedsRefresh) {
+          galleryNeedsRefresh = false;
+          location.hash = hash;
+          void reloadAfterGallerySync();
+        } else {
+          location.hash = hash;
+        }
+        return;
+      }
+      if (state.syncing.has(key)) return;
+      const url = String(item.url || '');
+      if (!url) {
+        markSyncStale(item);
+        toast(tx('genSyncStale'), true);
+        return;
+      }
+
+      state.syncing.add(key);
+      refreshSyncButtons();
+      let blob = null;
+      try {
+        let res;
+        try {
+          res = await fetch(url, { cache: 'no-store' });
+        } catch (_) {
+          throw { code: 'PROVIDER_ERROR' };
+        }
+        if (!res.ok) throw { code: 'JOB_NOT_FOUND', status: res.status };
+        blob = await res.blob();
+        if (!blob || !blob.size) throw { code: 'PROVIDER_ERROR' };
+        if (!('createImageBitmap' in window)) throw { code: 'PROVIDER_ERROR' };
+        const bitmap = await createImageBitmap(blob);
+        // Drop the original blob before encoding; only the decoded bitmap and
+        // one canvas at a time stay alive.
+        blob = null;
+        let md;
+        let sm;
+        try {
+          md = await webpThumbDataUrl(bitmap, SYNC_THUMB_MD);
+          sm = await webpThumbDataUrl(bitmap, SYNC_THUMB_SM);
+        } finally {
+          if (bitmap.close) bitmap.close();
+        }
+        const data = await api('/api/gallery/sync', {
+          method: 'POST',
+          body: {
+            jobId: item.jobId,
+            index: Number(item.imageIndex) || 0,
+            thumbs: { md, sm },
+          },
+        });
+        const work = data && data.work;
+        if (!work || work.id == null) throw { code: 'SYNC_FAILED' };
+        state.synced[key] = String(work.id);
+        state.stale.delete(key);
+        addGalleryWork(work);
+        galleryNeedsRefresh = true;
+        toast(tx('genSyncDone', { id: work.id }));
+      } catch (err) {
+        const code = err && err.code;
+        if (code === 'JOB_NOT_FOUND' || code === 'IMAGE_NOT_FOUND'
+          || Number(err && err.status) === 404) {
+          state.stale.add(key);
+          toast(tx('genSyncStale'), true);
+        } else {
+          toast(tx('genSyncFail'), true);
+        }
+      } finally {
+        blob = null;
+        state.syncing.delete(key);
+        refreshSyncButtons();
+      }
+    }
+
     function setLightbox(open) {
       state.lightboxOpen = !!open;
       if (!els.lightbox) return;
@@ -1608,6 +1886,7 @@
         // Full resolution first; the stored thumb is only a fallback for
         // history rows whose /api/jobs URL died with an earlier server run.
         els.lbImage.onerror = () => {
+          markSyncStale(item);
           if (!thumbSrc || els.lbImage.getAttribute('src') === thumbSrc) return;
           els.lbImage.src = thumbSrc;
         };
@@ -1637,6 +1916,7 @@
       if (els.lbDelete) {
         els.lbDelete.disabled = !item;
       }
+      updateLightboxSync(item);
       const many = state.lightboxItems.length > 1;
       if (els.lbPrev) els.lbPrev.disabled = !many;
       if (els.lbNext) els.lbNext.disabled = !many;
@@ -2761,6 +3041,16 @@
         void submit();
       });
       on(els.sheet, 'click', (event) => {
+        const sync = event.target.closest && event.target.closest('[data-gen-sync]');
+        if (sync) {
+          event.preventDefault();
+          event.stopPropagation();
+          const cell = sync.closest('[data-gen-cell][data-cell-key]');
+          if (!cell) return;
+          const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
+          if (item) void syncItem(item);
+          return;
+        }
         const del = event.target.closest && event.target.closest('[data-gen-del]');
         if (del) {
           event.preventDefault();
@@ -2802,7 +3092,7 @@
         if (item) openLightbox(item);
       });
       on(els.sheet, 'keydown', (event) => {
-        if (event.target.closest && event.target.closest('[data-gen-del]')) return;
+        if (event.target.closest && event.target.closest('[data-gen-del], [data-gen-sync]')) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         const cell = event.target.closest && event.target.closest('[data-gen-cell][data-cell-key]');
         if (!cell) return;
@@ -2834,6 +3124,7 @@
         fillItem(item);
       });
       on(els.lbAgain, 'click', () => againFromItem(lightboxCurrent()));
+      on(els.lbSync, 'click', () => void syncItem(lightboxCurrent()));
       on(els.lbDelete, 'click', (event) => {
         event.preventDefault();
         requestDelete(lightboxCurrent(), els.lbDelete);
@@ -2948,6 +3239,7 @@
       void loadProviders({ quiet: true });
       void loadSpend();
       void loadHistory();
+      void loadSyncedWorks();
       resumeJob();
     }
 
@@ -3027,6 +3319,14 @@
       else location.hash = '#generate';
     }
     prefill(event.detail);
+  });
+
+  // One refresh is enough for every work synced in this page session. Reload
+  // only when the gallery view is actually opening, never under the generator.
+  document.addEventListener('realmedia:view', (event) => {
+    if (!galleryNeedsRefresh || !event || event.detail !== 'prompt') return;
+    galleryNeedsRefresh = false;
+    void reloadAfterGallerySync();
   });
 
   window.RealMediaGenerate = {

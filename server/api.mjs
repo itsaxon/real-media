@@ -12,6 +12,8 @@
  *   POST /api/jobs/:id/cancel
  *   GET  /api/session/spend
  *   POST /api/session/spend         {limitCny}
+ *   POST /api/gallery/sync           {jobId,index,thumbs:{md,sm}}
+ *   GET  /api/gallery/synced
  *
  * All errors use {error:{code,message}}.
  */
@@ -30,6 +32,9 @@ import {
   saveProviderConfigPayload, testProvider,
 } from './providers.mjs';
 import { getLocalPrompts, saveLocalPrompt } from './local-prompts.mjs';
+import {
+  GALLERY_SYNC_BODY_BYTES, getSyncedWorks, syncGalleryWork,
+} from './gallery.mjs';
 import {
   ApiError, imageDownloadDisposition, json, readJsonBody, sendError,
 } from './util.mjs';
@@ -189,6 +194,17 @@ async function route(req, res, path, ip) {
   if (path === '/api/generate') {
     requireMethod(req, ['POST']);
     await handleGenerate(req, res, ip);
+    return;
+  }
+  if (path === '/api/gallery/sync') {
+    requireMethod(req, ['POST']);
+    const body = await readJsonBody(req, GALLERY_SYNC_BODY_BYTES);
+    json(res, 200, await syncGalleryWork(body));
+    return;
+  }
+  if (path === '/api/gallery/synced') {
+    requireMethod(req, ['GET']);
+    json(res, 200, getSyncedWorks());
     return;
   }
   if (path === '/api/session/spend') {

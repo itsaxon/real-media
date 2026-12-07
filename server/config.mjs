@@ -41,7 +41,7 @@ export const LIMITS = {
   jobTtlMs: 30 * 60 * 1000,
   maxJobs: 80,
   maxImageBytes: 256 * 1024 * 1024,
-  defaultSpendLimitCny: 5,
+  defaultSpendLimitCny: 200,
 };
 
 export const PROTOCOLS = ['ark-images', 'openai-images'];

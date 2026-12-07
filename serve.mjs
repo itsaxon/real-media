@@ -72,7 +72,10 @@ function compressedBody(full, info, ext, encoding) {
 function cacheControl(ext, full) {
   if (ext === '.html') return 'no-cache';
   if (FINGERPRINT.test(full)) return 'public, max-age=31536000, immutable';
-  return 'public, max-age=3600';
+  // No fingerprint means the name can keep the same bytes across a deploy, so the
+  // browser must revalidate: the ETag below turns that into a cheap 304. A max-age
+  // here would hide every edit (authored on this machine) for up to an hour.
+  return 'no-cache';
 }
 
 function resolveRequest(url) {

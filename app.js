@@ -809,6 +809,32 @@
     }));
   }
 
+  // Same label set as the prompt-entry formatter (prompt-entry.js) and the
+  // gallery-sync writer (server/gallery.mjs). Split on blank lines first, then
+  // split any block that still holds several labels at the label positions, so
+  // unformatted legacy prompts still render as one section per label. Plain
+  // paragraphs (no known label) pass through untouched.
+  const SEC_LABELS = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感', '环境']
+    .sort((a, b) => b.length - a.length);
+  const SEC_RE = new RegExp(`(${SEC_LABELS.join('|')})[：:]`, 'g');
+  function promptSections(text) {
+    const secs = [];
+    String(text || '').split(/\n{2,}/).forEach((block) => {
+      const b = block.trim();
+      if (!b) return;
+      const matches = Array.from(b.matchAll(SEC_RE));
+      if (!matches.length) { secs.push(b); return; }
+      const prefix = b.slice(0, matches[0].index).trim();
+      if (prefix) secs.push(prefix);
+      matches.forEach((m, i) => {
+        const end = i + 1 < matches.length ? matches[i + 1].index : b.length;
+        const seg = b.slice(m.index, end).trim();
+        if (seg) secs.push(seg);
+      });
+    });
+    return secs;
+  }
+
   function fillPanel(c) {
     const w = c.w;
     drawNo(w.no);
@@ -818,7 +844,7 @@
     vCopy.disabled = !hasPrompt;
     if (hasPrompt) {
       // "人物：…" / "Subject: …" paragraphs: the label gets its own weight so the sections can be scanned
-      $('#v-prompt').innerHTML = promptText.split('\n\n').map(p => {
+      $('#v-prompt').innerHTML = promptSections(promptText).map(p => {
         const m = p.match(/^(?:([^：\n]{1,6})：|([A-Z][A-Za-z ]{0,15}): )([\s\S]*)$/);
         return m ? `<span class="fold__sec"><b>${esc(m[1] || m[2])}</b>${esc(m[3])}</span>` : `<span class="fold__sec">${esc(p)}</span>`;
       }).join('');

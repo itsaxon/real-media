@@ -125,6 +125,11 @@
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
+  // Sync-to-gallery icon: two circular arrows chasing head-to-tail. One glyph
+  // for both the grid key and the lightbox action. The presentation attributes
+  // size the lightbox copy (13px, stroke 1.6); the grid key's own CSS keeps its
+  // 11px rendering. Same viewBox / round caps language as the site's other icons.
+  const SYNC_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>';
 
   let dbPromise = null;
 
@@ -571,6 +576,9 @@
       Object.entries(EL_IDS).forEach(([key, id]) => {
         els[key] = document.getElementById(id);
       });
+      // updateLightboxSync owns this button's icon + label (and aria-label);
+      // keep the i18n innerHTML pass from replacing them on a language switch.
+      if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.genView = document.querySelector('[data-view="generate"]');
       els.historyClear = document.getElementById('gen-history-clear');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -1436,7 +1444,7 @@
       sync.dataset.genSync = '1';
       sync.setAttribute('aria-label', tx('genSync'));
       sync.title = `${tx('genSync')} · ${tx('genSyncHint')}`;
-      sync.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8.5 10.5L12 14l3.5-3.5M5 17v3h14v-3"/></svg>';
+      sync.innerHTML = SYNC_ICON;
       done.appendChild(sync);
       const del = document.createElement('button');
       del.type = 'button';
@@ -1731,7 +1739,20 @@
         button.removeAttribute('data-work-id');
         label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
       }
-      button.textContent = label;
+      // Icon + label span: the same sync glyph as the grid key. Built lazily so
+      // an i18n innerHTML pass (which replaces children) heals on the next update.
+      let labelEl = button.querySelector('[data-gen-sync-label]');
+      if (!labelEl) {
+        button.textContent = '';
+        button.insertAdjacentHTML('afterbegin', SYNC_ICON);
+        labelEl = document.createElement('span');
+        labelEl.dataset.genSyncLabel = '1';
+        labelEl.style.minWidth = '0';
+        labelEl.style.overflow = 'hidden';
+        labelEl.style.textOverflow = 'ellipsis';
+        button.appendChild(labelEl);
+      }
+      labelEl.textContent = label;
       button.setAttribute('aria-label', label);
       button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
     }

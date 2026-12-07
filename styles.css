@@ -501,6 +501,7 @@ html[data-active-view="generate"] .lang { display: none; }
 .gen-lb__act--sync.is-synced { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg-2); }
 .gen-lb__act--sync.is-synced::before { background-image: radial-gradient(circle, var(--led-on) 1.2px, transparent 1.5px); }
 .gen-lb__act--sync.is-stale { opacity: .45; }
+.gen-lb__act--sync.is-syncing svg { animation: genSyncSpin .9s linear infinite; }
 
 @media (max-width: 960px) {
   .gen-view { grid-template-rows: minmax(0, 1fr) auto auto; }
@@ -551,7 +552,7 @@ html[data-active-view="generate"] .lang { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .gen-cell[data-state="running"]::before { animation: none; opacity: .35; }
   .gen-chip__ico, .gen-send, .gen-lb__nav, .gen-grip::before, .gen-grip__dots, .gen-cell__del, .gen-cell [data-gen-del], .gen-cell__sync, .gen-cell [data-gen-sync], .gen-lb__act--delete, .gen-statusbtn { transition: none; }
-  .gen-cell__sync.is-syncing svg { animation: none; }
+  .gen-cell__sync.is-syncing svg, .gen-lb__act--sync.is-syncing svg { animation: none; }
 }
 
 .gen-drawer { position: fixed; inset: 0; z-index: 80; visibility: hidden; pointer-events: none; }

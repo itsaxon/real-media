@@ -39,6 +39,51 @@ const EXT_BY_MIME = {
   'image/webp': 'webp',
 };
 
+// Prompt formatting, mirrored from the prompt-entry page (prompt-entry.js
+// formatPrompt) so a synced work reads exactly like a hand-entered one:
+// known labels in a fixed order, one blank line between sections, duplicate
+// labels merged, body text untouched. Label-less prompts (e.g. English
+// academic prose) only get whitespace tidying. Pure function, no browser code.
+const PROMPT_ORDER = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感'];
+const PROMPT_ALIAS = { 环境: '场景' };
+const PROMPT_LABELS = Array.from(new Set([...PROMPT_ORDER, ...Object.keys(PROMPT_ALIAS)]))
+  .sort((a, b) => b.length - a.length);
+const PROMPT_LABEL_RE = new RegExp(`(${PROMPT_LABELS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[：:]`, 'g');
+
+function normalizePromptText(value) {
+  return String(value || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/^\uFEFF/, '')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/(\*\*|__|~~|`)/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function formatPromptForStorage(raw) {
+  const text = normalizePromptText(raw);
+  if (!text) return '';
+  const matches = Array.from(text.matchAll(PROMPT_LABEL_RE));
+  if (!matches.length) return text;
+  const prefix = text.slice(0, matches[0].index).trim();
+  const found = new Map();
+  matches.forEach((match, index) => {
+    const label = PROMPT_ALIAS[match[1]] || match[1];
+    const end = index + 1 < matches.length ? matches[index + 1].index : text.length;
+    const content = text.slice(match.index + match[0].length, end).replace(/\s+/g, ' ').trim();
+    if (!content) return;
+    found.set(label, found.has(label) ? `${found.get(label)} ${content}` : content);
+  });
+  const body = PROMPT_ORDER.filter((label) => found.has(label))
+    .map((label) => `${label}：${found.get(label)}`);
+  if (prefix) body.unshift(prefix);
+  return body.join('\n\n');
+}
+
 let syncChain = Promise.resolve();
 
 /** Runs one sync at a time; a rejected sync does not break the chain. */
@@ -181,8 +226,9 @@ function buildWork(workId, job, index, paths) {
     thumb: thumbPath,
     width: dimensions.width,
     height: dimensions.height,
-    // The prompt is copied exactly as the job received it; never trimmed.
-    prompt: String(job.prompt ?? ''),
+    // Formatted like the prompt-entry page before storage: fixed label order,
+    // one blank line between sections; label-less prompts only get whitespace tidy.
+    prompt: formatPromptForStorage(job.prompt ?? ''),
     tags: ['Portrait'],
     date: localDate(),
     params: { Model: model || 'UNKNOWN' },

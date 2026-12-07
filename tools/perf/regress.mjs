@@ -8,7 +8,7 @@
  * delete confirmation are exercised against a synthetic IndexedDB history row.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -21,6 +21,10 @@ const arg = (name, fallback) => {
 };
 const PORT = Number(arg('port', '4198'));
 const BASE = `http://127.0.0.1:${PORT}`;
+// Expected gallery size is read from works.js, so syncing a new work never
+// stales these expectations.
+const worksText = readFileSync(resolve(ROOT, 'works.js'), 'utf8');
+const WORK_COUNT = JSON.parse(worksText.slice(worksText.indexOf('['), worksText.lastIndexOf(']') + 1)).length;
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -171,8 +175,8 @@ try {
       title: document.title,
     };
   })()`);
-  check('25 work cells', gallery.cells === 25 && gallery.active === 25, gallery);
-  check('cards advertise derived thumbs', gallery.thumbs === 25, { withSrcset: gallery.thumbs });
+  check(`${WORK_COUNT} work cells`, gallery.cells === WORK_COUNT && gallery.active === WORK_COUNT, gallery);
+  check('cards advertise derived thumbs', gallery.thumbs === WORK_COUNT, { withSrcset: gallery.thumbs });
   check('no duplicate DOM/work ids', gallery.dupeIds.length === 0 && gallery.dupeWorks.length === 0, { dom: gallery.dupeIds, works: gallery.dupeWorks });
 
   const i18nBad = await evaluate(`(() => {
@@ -231,19 +235,19 @@ try {
   await evaluate(`document.querySelector('#v-close').click()`);
   await poll(`!document.documentElement.classList.contains('is-locked')`, 8000);
 
-  // layouts still switch and keep all 25 cards
+  // layouts still switch and keep every card
   await evaluate(`document.querySelector('[data-layout="rows"]').click()`);
   await sleep(400);
   const rows = await evaluate(`({ layout: document.querySelector('#grid').dataset.layout, cells: document.querySelectorAll('#grid .cell').length })`);
   await evaluate(`document.querySelector('[data-layout="masonry"]').click()`);
   await sleep(400);
   const masonry = await evaluate(`document.querySelector('#grid').dataset.layout`);
-  check('layout switch keeps the grid', rows.layout === 'rows' && rows.cells === 25 && masonry === 'masonry', { rows, masonry });
+  check('layout switch keeps the grid', rows.layout === 'rows' && rows.cells === WORK_COUNT && masonry === 'masonry', { rows, masonry });
 
-  // prompt entry: 25 rows
+  // prompt entry: one row per work
   await navigate(`${BASE}/#prompt-entry`);
-  const entry = await poll(`document.querySelectorAll('#prompt-entry-list .entry-item').length === 25 ? 25 : 0`, 8000).catch(() => 0);
-  check('prompt entry lists 25 rows', entry === 25, { rows: entry });
+  const entry = await poll(`document.querySelectorAll('#prompt-entry-list .entry-item').length === ${WORK_COUNT} ? ${WORK_COUNT} : 0`, 8000).catch(() => 0);
+  check(`prompt entry lists ${WORK_COUNT} rows`, entry === WORK_COUNT, { rows: entry });
 
   // generate: mount, grip (pointer + keyboard), delete-confirm, back home
   await navigate(`${BASE}/`);

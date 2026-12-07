@@ -1485,9 +1485,10 @@
       image.src = fullSrc || thumbSrc;
       image.alt = String(item.prompt || '').slice(0, 160);
       image.addEventListener('error', () => {
-        // A dead /api/jobs URL means the in-memory original is gone: the sync
-        // button cannot work, even if the stored thumbnail still renders.
-        markSyncStale(item);
+        // A dead /api/jobs URL no longer means the sync cannot work: the server
+        // keeps a persisted copy of every original, and the stored preview is
+        // enough to build the two derived thumbnails. Only a server-side
+        // not-found disables the sync key.
         if (!thumbSrc || image.getAttribute('src') === thumbSrc) return;
         image.src = thumbSrc;
       }, { once: true });
@@ -1767,13 +1768,6 @@
       if (state.lightboxOpen) updateLightboxSync(lightboxCurrent());
     }
 
-    function markSyncStale(item) {
-      const key = syncKey(item);
-      if (!key || state.synced[key]) return;
-      state.stale.add(key);
-      refreshSyncButtons();
-    }
-
     function addGalleryWork(work) {
       if (!work) return;
       const list = (window.GALLERY && Array.isArray(window.GALLERY.works))
@@ -1821,24 +1815,27 @@
       }
       if (state.syncing.has(key)) return;
       const url = String(item.url || '');
-      if (!url) {
-        markSyncStale(item);
-        toast(tx('genSyncStale'), true);
-        return;
-      }
 
       state.syncing.add(key);
       refreshSyncButtons();
       let blob = null;
       try {
-        let res;
+        // Prefer the live original. If the /api/jobs URL died with an earlier
+        // server run, the stored preview still has enough pixels for the two
+        // derived thumbnails, and the server can rebuild the work from its own
+        // persisted original. A failed local fetch must not mark the key stale.
         try {
-          res = await fetch(url, { cache: 'no-store' });
-        } catch (_) {
-          throw { code: 'PROVIDER_ERROR' };
+          if (url) {
+            const res = await fetch(url, { cache: 'no-store' });
+            if (res.ok) blob = await res.blob();
+          }
+        } catch (_) { /* fall through to the stored preview */ }
+        if ((!blob || !blob.size) && item.thumbSrc) {
+          try {
+            const res = await fetch(item.thumbSrc, { cache: 'no-store' });
+            if (res.ok) blob = await res.blob();
+          } catch (_) { /* no preview either */ }
         }
-        if (!res.ok) throw { code: 'JOB_NOT_FOUND', status: res.status };
-        blob = await res.blob();
         if (!blob || !blob.size) throw { code: 'PROVIDER_ERROR' };
         if (!('createImageBitmap' in window)) throw { code: 'PROVIDER_ERROR' };
         const bitmap = await createImageBitmap(blob);
@@ -1869,6 +1866,8 @@
         galleryNeedsRefresh = true;
         toast(tx('genSyncDone', { id: work.id }));
       } catch (err) {
+        // Only the server saying "no original anywhere" disables the key; a
+        // network/500 error stays retryable.
         const code = err && err.code;
         if (code === 'JOB_NOT_FOUND' || code === 'IMAGE_NOT_FOUND'
           || Number(err && err.status) === 404) {
@@ -1907,7 +1906,6 @@
         // Full resolution first; the stored thumb is only a fallback for
         // history rows whose /api/jobs URL died with an earlier server run.
         els.lbImage.onerror = () => {
-          markSyncStale(item);
           if (!thumbSrc || els.lbImage.getAttribute('src') === thumbSrc) return;
           els.lbImage.src = thumbSrc;
         };

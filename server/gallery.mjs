@@ -17,6 +17,7 @@ import {
 import { basename, dirname, join } from 'node:path';
 import { LIMITS, PROJECT_ROOT } from './config.mjs';
 import { getJobSyncMeta } from './jobs.mjs';
+import { findStoredImage } from './output-store.mjs';
 import {
   ApiError, imageDimensions, parseDataUrl, sniffImageMime,
 } from './util.mjs';
@@ -209,7 +210,14 @@ function validateRequest(body) {
 
 function buildWork(workId, job, index, paths) {
   const image = job.image;
-  const dimensions = imageDimensions(image.buffer);
+  // The in-memory job only carries bytes; a disk-restored job also carries the
+  // dimensions saved with it. Prefer those, then fall back to reading the PNG/JPEG/WebP header.
+  const metaWidth = Number(job.width);
+  const metaHeight = Number(job.height);
+  const dimensions = Number.isInteger(metaWidth) && metaWidth > 0
+    && Number.isInteger(metaHeight) && metaHeight > 0
+    ? { width: metaWidth, height: metaHeight }
+    : imageDimensions(image.buffer);
   if (!dimensions || !dimensions.width || !dimensions.height) {
     throw syncFailed('无法从原图字节读取宽高');
   }
@@ -271,29 +279,51 @@ export function syncGalleryWork(body) {
     }
 
     const job = getJobSyncMeta(input.jobId, input.index);
-    if (!job) {
-      throw new ApiError('JOB_NOT_FOUND', '任务或图片不存在，可能已过期', 404);
-    }
-    if (job.state !== 'succeeded') {
+    if (job && job.state !== 'succeeded') {
       throw new ApiError('JOB_NOT_READY', '任务尚未完成，无法同步', 409);
+    }
+    // A restart wipes the in-memory job store, but the original was persisted
+    // on success. Fall back to that copy, keeping the exact same work flow:
+    // the prompt/dimensions/model all come from the sidecar JSON.
+    let source = job;
+    if (!source) {
+      const stored = findStoredImage(input.jobId, input.index);
+      if (!stored) {
+        throw new ApiError('JOB_NOT_FOUND', '任务或图片不存在，可能已过期', 404);
+      }
+      source = {
+        state: 'succeeded',
+        image: {
+          buffer: stored.buffer,
+          mime: stored.mime,
+          width: Number(stored.meta.width) || 0,
+          height: Number(stored.meta.height) || 0,
+        },
+        prompt: typeof stored.meta.prompt === 'string' ? stored.meta.prompt : '',
+        modelLabel: typeof stored.meta.modelLabel === 'string' ? stored.meta.modelLabel : '',
+        modelId: typeof stored.meta.modelId === 'string' ? stored.meta.modelId : '',
+        width: Number(stored.meta.width) || 0,
+        height: Number(stored.meta.height) || 0,
+        index: input.index,
+      };
     }
 
     const workId = nextWorkId(works);
     const stem = `gen-${workId}-${input.index}`;
-    const imageExt = EXT_BY_MIME[job.image.mime]
-      || EXT_BY_MIME[sniffImageMime(job.image.buffer)]
+    const imageExt = EXT_BY_MIME[source.image.mime]
+      || EXT_BY_MIME[sniffImageMime(source.image.buffer)]
       || 'bin';
     const paths = {
       image: join(IMAGES_DIR, `${stem}.${imageExt}`),
       thumb: join(THUMBS_DIR, `${stem}.webp`),
       sm: join(THUMBS_SM_DIR, `${stem}.webp`),
     };
-    const work = buildWork(workId, { ...job, jobId: input.jobId }, input.index, paths);
+    const work = buildWork(workId, { ...source, jobId: input.jobId }, input.index, paths);
 
     const created = [];
     try {
       // Original bytes, untouched: no re-encode, no resize.
-      writeFileAtomic(paths.image, job.image.buffer);
+      writeFileAtomic(paths.image, source.image.buffer);
       created.push(paths.image);
       writeFileAtomic(paths.thumb, input.thumbs.md);
       created.push(paths.thumb);

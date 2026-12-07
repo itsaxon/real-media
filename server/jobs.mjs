@@ -8,6 +8,7 @@ import { LIMITS } from './config.mjs';
 import { adapterFor } from './adapters/index.mjs';
 import { ApiError, clampProgress } from './util.mjs';
 import { reserveSpend, settleSpend } from './limits.mjs';
+import { persistJobImages } from './output-store.mjs';
 
 const jobs = new Map();
 const queue = [];
@@ -117,6 +118,11 @@ async function runJob(item) {
     job.finishedAt = Date.now();
     job.error = null;
     settleReservation(job, job.costCny);
+    // The job is already succeeded: persistence runs off the response path and
+    // a disk failure can only produce one warning, never a state change.
+    persistJobImages(job).catch((err) => {
+      console.warn(`[output-store] 原图落盘失败 ${job.id}: ${err && err.message ? err.message : err}`);
+    });
     pruneForMemory();
   } catch (err) {
     // Stop sibling upstream calls as soon as one of them fails.
@@ -172,6 +178,12 @@ export function enqueueJob({
   const reservation = reserveSpend(estimatedCost);
   let id = randomUUID();
   while (jobs.has(id)) id = randomUUID();
+  // Ratio/tier are catalogue facts, not request fields; the persisted metadata
+  // needs them for a synced work to look exactly like an in-memory sync.
+  const sizeEntry = Array.isArray(model.sizes)
+    ? model.sizes.find((size) => Number(size.width) === Number(params.width)
+      && Number(size.height) === Number(params.height))
+    : null;
   const job = {
     id,
     state: 'queued',
@@ -190,6 +202,8 @@ export function enqueueJob({
     providerId: provider.id,
     modelId: model.id,
     count: params.count,
+    ratio: sizeEntry?.ratio || '',
+    tier: sizeEntry?.tier || '',
     // Kept for gallery sync: the original prompt and display name are not part
     // of the public job payload, and they must survive until the user syncs.
     params: { ...params },

@@ -13,8 +13,9 @@
  * logs, disk or git. See server/adapters/* for verified upstream endpoints.
  */
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { handleApi } from './server/api.mjs';
@@ -47,6 +48,8 @@ const FINGERPRINT = /\.[0-9a-f]{8,}\.[a-z0-9]+$/i;
 const COMPRESS_MIN = 1024;
 const compressed = new Map();
 const COMPRESS_CACHE_MAX = 64;
+// mtime fingerprints: path → { mtimeMs, v }; recomputed when the file changes.
+const assetVersions = new Map();
 
 function encodingFor(req) {
   const ae = String(req.headers['accept-encoding'] || '');
@@ -55,18 +58,106 @@ function encodingFor(req) {
   return '';
 }
 
-function compressedBody(full, info, ext, encoding) {
-  if (!encoding || !COMPRESSIBLE.has(ext) || info.size < COMPRESS_MIN) return null;
-  const key = `${full}\0${info.size}\0${Math.floor(info.mtimeMs)}\0${encoding}`;
+function compressBody(raw, ext, cacheKey, encoding) {
+  if (!encoding || !COMPRESSIBLE.has(ext) || raw.length < COMPRESS_MIN) return null;
+  const key = `${cacheKey}\0${encoding}`;
   const hit = compressed.get(key);
   if (hit) return hit;
-  const raw = readFileSync(full);
   const out = encoding === 'br'
     ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
     : gzipSync(raw, { level: 6 });
   if (compressed.size >= COMPRESS_CACHE_MAX) compressed.clear();
   compressed.set(key, out);
   return out;
+}
+
+function compressedBody(full, info, ext, encoding) {
+  if (!encoding || !COMPRESSIBLE.has(ext) || info.size < COMPRESS_MIN) return null;
+  return compressBody(
+    readFileSync(full),
+    ext,
+    `${full}\0${info.size}\0${Math.floor(info.mtimeMs)}`,
+    encoding,
+  );
+}
+
+/** Content-derived ETag: file size/mtime would go stale when the body is rewritten. */
+function bodyEtag(body) {
+  return `W/"${body.length.toString(16)}-${createHash('sha1').update(body).digest('hex').slice(0, 16)}"`;
+}
+
+/** mtime of one local asset, cached per process and re-checked cheaply. */
+function assetVersion(full) {
+  try {
+    const { mtimeMs } = statSync(full);
+    const hit = assetVersions.get(full);
+    if (hit && hit.mtimeMs === mtimeMs) return hit.v;
+    const v = Math.floor(mtimeMs).toString(36);
+    assetVersions.set(full, { mtimeMs, v });
+    return v;
+  } catch {
+    assetVersions.delete(full);
+    return null;
+  }
+}
+
+/** Resolve a bare local .js/.css reference against the page that names it. */
+function localAsset(full, ref, ext) {
+  const value = ref.trim();
+  if (!value || /[?#]/.test(value) || /^\/\//.test(value) || /^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+  if (extname(value).toLowerCase() !== ext) return null;
+  const target = value.startsWith('/') ? resolve(ROOT, `.${value}`) : resolve(dirname(full), value);
+  const rel = relative(ROOT, target);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+  return target;
+}
+
+// HTML comments and whole <script> blocks are consumed as one token, so a tag
+// that only appears inside an inline script is never rewritten.
+const HTML_TOKEN = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<script\b[^>]*>|<link\b[^>]*>/gi;
+const OPEN_TAG = /^(<(script|link)\b[^>]*>)/i;
+
+/**
+ * Name every local script/stylesheet in the page with ?v=<mtime>, so a browser that
+ * still holds an old copy under the bare URL cannot reuse it: the URL itself changed.
+ */
+function rewriteHtml(source, full) {
+  const seen = new Map();
+  const version = (target) => {
+    if (!seen.has(target)) seen.set(target, assetVersion(target));
+    return seen.get(target);
+  };
+  const rewriteOpen = (open, tag) => {
+    if (tag === 'link' && !/\brel\s*=\s*(["'])[^"']*\bstylesheet\b/i.test(open)) return open;
+    const attr = tag === 'link' ? 'href' : 'src';
+    const ext = tag === 'link' ? '.css' : '.js';
+    const attrRe = new RegExp(`(\\b${attr}\\s*=\\s*)(["'])([^"']*)\\2`, 'i');
+    return open.replace(attrRe, (whole, lead, quote, value) => {
+      const target = localAsset(full, value, ext);
+      if (!target) return whole;
+      const v = version(target);
+      return v ? `${lead}${quote}${value}?v=${v}${quote}` : whole;
+    });
+  };
+  return source.replace(HTML_TOKEN, (token) => {
+    if (token.startsWith('<!--')) return token; // HTML comment
+    const [, open, name] = OPEN_TAG.exec(token);
+    return rewriteOpen(open, name.toLowerCase()) + token.slice(open.length);
+  });
+}
+
+/**
+ * app.js injects the Generate controller at runtime, so index.html never names
+ * generate.js. Stamp that URL in the served source too; otherwise the one file
+ * this page lazily loads would keep its old cache entry under the bare URL.
+ */
+function rewriteJs(full) {
+  const source = readFileSync(full, 'utf8');
+  if (!source.includes('generate.js')) return null;
+  const v = assetVersion(join(ROOT, 'generate.js'));
+  if (!v) return null;
+  const out = source.replace(/(["'])generate\.js\1/g, (whole, quote) => `${quote}generate.js?v=${v}${quote}`);
+  return out === source ? null : Buffer.from(out);
 }
 
 function cacheControl(ext, full) {
@@ -139,7 +230,13 @@ const server = http.createServer(async (req, res) => {
   function send(full, info) {
     const ext = extname(full).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
-    const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+    // Responses that are transformed in memory: HTML (asset URLs) and JS (generate.js).
+    const rewritten = ext === '.html'
+      ? Buffer.from(rewriteHtml(readFileSync(full, 'utf8'), full), 'utf8')
+      : ext === '.js' ? rewriteJs(full) : null;
+    const etag = rewritten
+      ? bodyEtag(rewritten)
+      : `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
     const headers = {
       'Content-Type': type,
       'Cache-Control': cacheControl(ext, full),
@@ -153,13 +250,22 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const encoding = encodingFor(req);
-    const packed = compressedBody(full, info, ext, encoding);
+    const packed = rewritten
+      ? compressBody(rewritten, ext, etag, encoding)
+      : compressedBody(full, info, ext, encoding);
     if (packed) {
       headers['Content-Encoding'] = encoding;
       headers['Content-Length'] = packed.length;
       res.writeHead(200, headers);
       if (req.method === 'HEAD') { res.end(); return; }
       res.end(packed);
+      return;
+    }
+    if (rewritten) {
+      headers['Content-Length'] = rewritten.length;
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') { res.end(); return; }
+      res.end(rewritten);
       return;
     }
     headers['Content-Length'] = info.size;

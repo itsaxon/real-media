@@ -53,6 +53,40 @@ Custom OpenAI-compatible providers can still be loaded from `providers.local.jso
 - Generated images, recent history and UI preferences stay in the browser. Nothing is uploaded to a REAL MEDIA server.
 - Errors such as a missing key, rejected key, quota, content block, timeout, rate limit or spend limit are shown as plain messages in the output stage.
 
+## Generate type scale
+
+The Generate view uses exactly five font sizes, defined once in `styles.css` (`:root`, next to the other tokens) and consumed only by `.gen-*` rules. **Any new Generate text must take its size from these five tiers — never a bare pixel value.**
+
+| Variable | Value | Used for |
+| --- | --- | --- |
+| `--gen-fs-micro` | `10px` | Tiny mono annotations: cell numbers, units, status-row keys, labels |
+| `--gen-fs-ui` | `11px` | Regular UI: chip buttons, parameter values, job capsules, drawer labels |
+| `--gen-fs-strong` | `12px` | The few emphasized values: money, sizes, model names, lightbox metadata values |
+| `--gen-fs-body` | `15px` | Prompt body and multiline inputs |
+| `--gen-fs-time` | `18px` | Elapsed-time numerals inside cells |
+
+Rules:
+
+1. Inside the Generate view only these five tiers may appear — no stray 8/8.5/9/9.5/10.5/11.5/12.5/13/14px values.
+2. The two bottom rows (tool row, parameter row, status row, job capsules) never exceed `--gen-fs-strong`; anything ≥13px lives only in the prompt body, the elapsed-time numerals and large image-layer titles.
+3. Text sharing a row shares a size unless there is an explicit label/value hierarchy: labels take `--gen-fs-micro`, values take `--gen-fs-ui`, and money/sizes/model names may take `--gen-fs-strong`.
+4. Line heights stay around 1.2–1.4 of the font size; compact single-line mono text uses `/1`.
+
+Registered bases and exceptions:
+
+- `.gen-view` and `.gen-confirm` set `font-size: var(--gen-fs-ui); line-height: 1.3` as the inheritance base, so unstyled containers never fall back to the 14px body default.
+- The delete confirmation registers `.gen-confirm__title` at `--gen-fs-ui` and `.gen-confirm__text` at `--gen-fs-strong`.
+- Icon-like glyphs stay on the scale: `+/−` (`.gen-count__btn`) uses `--gen-fs-strong`, the cell `✕` (`.gen-cell__cancel`) uses `--gen-fs-ui`, and the capsule `✕` drops to `--gen-fs-micro` inside its 16px button.
+- `.gen-cell__error-detail` carries `!important` because `generate.js` sets an inline 9px on that `<small>`; the scale wins without touching the script.
+- Narrow screens (≤600px) adjust spacing only — the type scale never shrinks there; the job row stays hidden at that width by the existing mobile design.
+
+Reproduce the computed-size assertions (headless, synthetic jobs, no real generation):
+
+```bash
+PORT=4198 node tmp/verify/server-fake-running.mjs   # test-only server wrapper
+node tmp/verify/type-scale.mjs --port 4198          # five-tier assertions at 1280×800 and 390×844
+```
+
 ## Features
 
 | Area | Details |

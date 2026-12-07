@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Re-format one work's prompt in works.js with the same pure function the
- * gallery sync uses (server/gallery.mjs formatPromptForStorage, a mirror of
- * prompt-entry.js formatPrompt). For fixing historical entries.
+ * gallery sync uses (server/gallery.mjs formatPromptForStorage). For fixing
+ * historical entries.
  *
  *   node tools/format-prompt.mjs --id 26 --dry-run   # print a diff summary only
  *   node tools/format-prompt.mjs --id 26             # rewrite that one prompt
@@ -33,7 +33,7 @@ if (!id) {
   process.exit(2);
 }
 
-// Analysis helpers use the same label set as the formatter (prompt-entry.js).
+// Analysis helpers use the same label set as the formatter (server/gallery.mjs).
 const ORDER = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感'];
 const ALIAS = { 环境: '场景' };
 const LABELS = Array.from(new Set([...ORDER, ...Object.keys(ALIAS)]))

@@ -131,7 +131,7 @@ Cold-load numbers at 1440×900 from `node tools/perf/measure.mjs` (headless Chro
 
 The detail number moved because the baseline had already downloaded that work's 1.3 MB original for the home reel; the optimized page shows the card thumb at 41 ms and swaps the original after the existing 860 ms opening zoom (the local file transfer itself is ~5 ms). Generate is gated by the intentional 620 ms dot wipe; only its script transfer fell (156 kB → 37 kB).
 
-**First-screen budget.** Home is ~349 kB and makes no gallery-image request: only four `sm` copies feed the Prompt window's dot preview. The gallery is ~774 kB, including the local `/api/prompts/local` JSON (~114 kB in this development setup; absent on static hosting).
+**First-screen budget.** Home is ~349 kB and makes no gallery-image request: only four `sm` copies feed the Prompt window's dot preview. The gallery is ~774 kB.
 
 **Image strategy.** Originals are untouched. `python tools/perf/make-thumbs.py` (Pillow is needed only to rebuild) writes `media/prompt/thumbs/<name>.webp` (960 px long edge) and `.../sm/<name>.webp` (480 px), WebP quality 82. `works.js` points `thumb` at the md file and keeps `image` as the original; `app.js` builds `srcset` from the real widths (≈270w / ≈540w for 9:16), sets `sizes` from the laid-out card, marks the first eight cards `fetchpriority="high"` and leaves the rest `loading="lazy"`. Card URLs are only assigned once the Prompt view is visible, so the hidden gallery cannot fetch anything on Home. The viewer and `shots` still use originals.
 

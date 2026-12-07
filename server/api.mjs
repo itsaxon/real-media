@@ -31,7 +31,6 @@ import {
   getProviderConfigPayload, listProvidersPayload, reloadProvidersPayload,
   saveProviderConfigPayload, testProvider,
 } from './providers.mjs';
-import { getLocalPrompts, saveLocalPrompt } from './local-prompts.mjs';
 import {
   GALLERY_SYNC_BODY_BYTES, getSyncedWorks, syncGalleryWork,
 } from './gallery.mjs';
@@ -179,16 +178,6 @@ async function route(req, res, path, ip) {
     requireMethod(req, ['POST']);
     const body = await readJsonBody(req, LIMITS.bodyBytes);
     json(res, 200, saveProviderConfigPayload(body));
-    return;
-  }
-  if (path === '/api/prompts/local') {
-    if (req.method === 'GET') {
-      json(res, 200, getLocalPrompts());
-      return;
-    }
-    requireMethod(req, ['POST']);
-    const body = await readJsonBody(req, LIMITS.bodyBytes);
-    json(res, 200, saveLocalPrompt(body.id, body.text));
     return;
   }
   if (path === '/api/generate') {

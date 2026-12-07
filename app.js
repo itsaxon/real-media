@@ -101,30 +101,7 @@
   // Chinese prompts are the originals in works.js; English and Japanese come from prompts/<lang>.json
   // (tools/import_translations.py), fetched for the page language. A work without one stays Chinese
   const translated = {};
-  let localPrompts = { enabled: false, prompts: {} };
-  const localPromptFor = (id) => {
-    const live = window.REAL_MEDIA_LOCAL_PROMPTS;
-    const prompts = live && live.prompts && typeof live.prompts === 'object'
-      ? live.prompts
-      : localPrompts.prompts;
-    return Object.prototype.hasOwnProperty.call(prompts, id)
-      ? String(prompts[id] || '')
-      : null;
-  };
-  const promptOf = (w) => {
-    const local = localPromptFor(w.id);
-    if (local !== null) return local;
-    return (translated[I18N.lang] || {})[w.id] || w.prompt || '';
-  };
-  window.addEventListener('realmedia:local-prompts', (event) => {
-    const detail = event && event.detail;
-    if (!detail || typeof detail !== 'object') return;
-    localPrompts = {
-      enabled: detail.enabled === true,
-      prompts: detail.prompts && typeof detail.prompts === 'object' ? detail.prompts : {},
-    };
-    if (vOpen && current()) fillPanel(current());
-  });
+  const promptOf = (w) => (translated[I18N.lang] || {})[w.id] || w.prompt || '';
   function loadPrompts(lang) {
     if (lang === 'zh' || translated[lang]) return;
     translated[lang] = {};
@@ -809,11 +786,10 @@
     }));
   }
 
-  // Same label set as the prompt-entry formatter (prompt-entry.js) and the
-  // gallery-sync writer (server/gallery.mjs). Split on blank lines first, then
-  // split any block that still holds several labels at the label positions, so
-  // unformatted legacy prompts still render as one section per label. Plain
-  // paragraphs (no known label) pass through untouched.
+  // Same label set as the gallery-sync writer (server/gallery.mjs). Split on blank
+  // lines first, then split any block that still holds several labels at the
+  // label positions, so unformatted legacy prompts still render as one section
+  // per label. Plain paragraphs (no known label) pass through untouched.
   const SEC_LABELS = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感', '环境']
     .sort((a, b) => b.length - a.length);
   const SEC_RE = new RegExp(`(${SEC_LABELS.join('|')})[：:]`, 'g');

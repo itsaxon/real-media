@@ -40,11 +40,11 @@ const EXT_BY_MIME = {
   'image/webp': 'webp',
 };
 
-// Prompt formatting, mirrored from the prompt-entry page (prompt-entry.js
-// formatPrompt) so a synced work reads exactly like a hand-entered one:
-// known labels in a fixed order, one blank line between sections, duplicate
-// labels merged, body text untouched. Label-less prompts (e.g. English
-// academic prose) only get whitespace tidying. Pure function, no browser code.
+// Prompt formatting used by the gallery sync so a synced work reads like a
+// hand-formatted one: known labels in a fixed order, one blank line between
+// sections, duplicate labels merged, body text untouched. Label-less prompts
+// (e.g. English academic prose) only get whitespace tidying. Pure function,
+// no browser code.
 const PROMPT_ORDER = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感'];
 const PROMPT_ALIAS = { 环境: '场景' };
 const PROMPT_LABELS = Array.from(new Set([...PROMPT_ORDER, ...Object.keys(PROMPT_ALIAS)]))
@@ -234,8 +234,8 @@ function buildWork(workId, job, index, paths) {
     thumb: thumbPath,
     width: dimensions.width,
     height: dimensions.height,
-    // Formatted like the prompt-entry page before storage: fixed label order,
-    // one blank line between sections; label-less prompts only get whitespace tidy.
+    // Formatted before storage: fixed label order, one blank line between
+    // sections; label-less prompts only get whitespace tidy.
     prompt: formatPromptForStorage(job.prompt ?? ''),
     tags: ['Portrait'],
     date: localDate(),

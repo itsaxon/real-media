@@ -244,11 +244,6 @@ try {
   const masonry = await evaluate(`document.querySelector('#grid').dataset.layout`);
   check('layout switch keeps the grid', rows.layout === 'rows' && rows.cells === WORK_COUNT && masonry === 'masonry', { rows, masonry });
 
-  // prompt entry: one row per work
-  await navigate(`${BASE}/#prompt-entry`);
-  const entry = await poll(`document.querySelectorAll('#prompt-entry-list .entry-item').length === ${WORK_COUNT} ? ${WORK_COUNT} : 0`, 8000).catch(() => 0);
-  check(`prompt entry lists ${WORK_COUNT} rows`, entry === WORK_COUNT, { rows: entry });
-
   // generate: mount, grip (pointer + keyboard), delete-confirm, back home
   await navigate(`${BASE}/`);
   await evaluate(`document.querySelector('a[data-go="generate"]').click()`);

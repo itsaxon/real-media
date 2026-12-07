@@ -265,7 +265,55 @@ try {
   const drag = await evaluate(`({ h: parseFloat(getComputedStyle(document.querySelector('#gen-prompt')).height), aria: document.querySelector('#gen-grip').getAttribute('aria-valuenow') })`);
   check('grip drag resizes the prompt', Math.abs(drag.h - gripBox.h) > 8, { before: gripBox.h, after: drag.h, aria: drag.aria });
 
-  await evaluate(`document.querySelector('.gen-cell[data-cell-key] [data-gen-del]').click()`);
+  // Finished cells are image-only: delete and sync live in the lightbox.
+  const doneCell = await evaluate(`(() => {
+    const cell = document.querySelector('.gen-cell[data-state="done"][data-cell-key]');
+    if (!cell) return null;
+    return {
+      buttons: cell.querySelectorAll('button').length,
+      del: cell.querySelectorAll('[data-gen-del]').length,
+      sync: cell.querySelectorAll('[data-gen-sync]').length,
+      tabIndex: cell.tabIndex,
+      role: cell.getAttribute('role'),
+    };
+  })()`);
+  check('done cell keeps only its image', doneCell && doneCell.buttons === 0 && doneCell.del === 0 && doneCell.sync === 0 && doneCell.tabIndex === 0 && doneCell.role === 'button', doneCell);
+
+  await evaluate(`document.querySelector('.gen-cell[data-state="done"][data-cell-key] .gen-cell__img').click()`);
+  const lightbox = await poll(`(() => {
+    const box = document.querySelector('#gen-lightbox');
+    const del = document.querySelector('#gen-lb-delete');
+    const sync = document.querySelector('#gen-lb-sync');
+    return box && !box.hidden && box.classList.contains('is-open') && del && sync
+      ? { open: true, deleteHidden: del.hidden, syncPresent: !!sync, syncHidden: sync.hidden }
+      : null;
+  })()`, 4000);
+  check('cell click opens the lightbox with its actions', lightbox && lightbox.open === true && lightbox.deleteHidden === false && lightbox.syncPresent === true, lightbox);
+
+  const pressKey = async (key, code, vk) => {
+    await S('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk });
+    await S('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
+  };
+  await pressKey('Escape', 'Escape', 27);
+  await sleep(200);
+  check('Esc closes the lightbox', (await evaluate(`document.querySelector('#gen-lightbox').hidden`)) === true);
+
+  const cellKeyboard = [];
+  for (const [key, code, vk] of [['Enter', 'Enter', 13], [' ', 'Space', 32]]) {
+    await evaluate(`document.querySelector('.gen-cell[data-state="done"][data-cell-key]').focus()`);
+    await pressKey(key, code, vk);
+    await poll(`!document.querySelector('#gen-lightbox').hidden`, 4000);
+    const opened = await evaluate(`document.querySelector('#gen-lightbox').classList.contains('is-open')`);
+    await pressKey('Escape', 'Escape', 27);
+    await sleep(150);
+    const closed = await evaluate(`document.querySelector('#gen-lightbox').hidden`);
+    cellKeyboard.push({ key: key === ' ' ? 'Space' : key, opened, closed });
+  }
+  check('Enter/Space on a cell only opens the lightbox', cellKeyboard.every((r) => r.opened && r.closed), cellKeyboard);
+
+  await evaluate(`document.querySelector('.gen-cell[data-state="done"][data-cell-key] .gen-cell__img').click()`);
+  await poll(`!document.querySelector('#gen-lightbox').hidden`, 4000);
+  await evaluate(`document.querySelector('#gen-lb-delete').click()`);
   const confirmOpen = await evaluate(`(() => { const el = document.querySelector('#gen-confirm'); return { open: !el.hidden && el.classList.contains('is-open'), text: document.querySelector('#gen-confirm-text').textContent }; })()`);
   check('delete asks for confirmation', confirmOpen.open === true, confirmOpen);
   await evaluate(`document.querySelector('#gen-confirm-cancel').click()`);
@@ -273,7 +321,7 @@ try {
   const confirmClosed = await evaluate(`document.querySelector('#gen-confirm').hidden`);
   check('delete can be cancelled', confirmClosed === true, { hidden: confirmClosed });
 
-  await evaluate(`document.querySelector('.gen-cell[data-cell-key] [data-gen-del]').click()`);
+  await evaluate(`document.querySelector('#gen-lb-delete').click()`);
   await poll(`!document.querySelector('#gen-confirm').hidden`, 4000);
   await evaluate(`document.querySelector('#gen-confirm-delete').click()`);
   await sleep(500);

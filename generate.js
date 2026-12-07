@@ -1438,23 +1438,13 @@
       image.loading = 'lazy';
       image.decoding = 'async';
       done.appendChild(image);
-      const sync = document.createElement('button');
-      sync.type = 'button';
-      sync.className = 'gen-cell__sync';
-      sync.dataset.genSync = '1';
-      sync.setAttribute('aria-label', tx('genSync'));
-      sync.title = `${tx('genSync')} · ${tx('genSyncHint')}`;
-      sync.innerHTML = SYNC_ICON;
-      done.appendChild(sync);
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'gen-cell__del';
-      del.dataset.genDel = '1';
-      del.setAttribute('aria-label', tx('genDelete'));
-      del.textContent = '×';
-      done.appendChild(del);
 
-      cell.append(label, running, error, done);
+      // Delete and sync are lightbox actions now: a done cell is just its
+      // image, with no extra hit targets or focus stops over the render.
+      cell.append(label);
+      if (cellState === 'running' || cellState === 'armed') cell.append(running);
+      else if (cellState === 'error') cell.append(error);
+      cell.append(done);
       return {
         cell,
         running,
@@ -1466,7 +1456,6 @@
         retry,
         done,
         image,
-        sync,
       };
     }
 
@@ -1474,8 +1463,6 @@
       const cell = shell.cell;
       const image = shell.image;
       cell.dataset.cellKey = item.key;
-      const sync = shell.sync || $('[data-gen-sync]', cell);
-      updateCellSync(sync, item);
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
       cell.setAttribute('aria-label', `${tx('genOutput')} ${cell.dataset.cellNo} · ${item.modelLabel || ''}`);
@@ -1679,38 +1666,6 @@
       return `${item.jobId}:${Number(item.imageIndex) || 0}`;
     }
 
-    function updateCellSync(button, item) {
-      if (!button) return;
-      const key = syncKey(item);
-      button.hidden = !key;
-      if (!key) {
-        button.removeAttribute('data-sync-key');
-        button.removeAttribute('data-work-id');
-        button.classList.remove('is-synced', 'is-syncing', 'is-stale');
-        button.disabled = false;
-        return;
-      }
-      const workId = state.synced[key] || '';
-      const stale = state.stale.has(key);
-      const syncing = state.syncing.has(key);
-      button.dataset.syncKey = key;
-      button.classList.toggle('is-synced', !!workId);
-      button.classList.toggle('is-syncing', syncing);
-      button.classList.toggle('is-stale', stale && !workId);
-      button.disabled = syncing || (stale && !workId);
-      button.setAttribute('aria-busy', syncing ? 'true' : 'false');
-      let label;
-      if (workId) {
-        button.dataset.workId = String(workId);
-        label = tx('genSynced', { id: workId });
-      } else {
-        button.removeAttribute('data-work-id');
-        label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
-      }
-      button.setAttribute('aria-label', label);
-      button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
-    }
-
     function updateLightboxSync(item) {
       const button = els.lbSync;
       if (!button) return;
@@ -1759,12 +1714,6 @@
     }
 
     function refreshSyncButtons() {
-      const items = new Map(doneItems().map((item) => [item.key, item]));
-      $$('[data-gen-cell][data-cell-key]', els.sheet || root).forEach((cell) => {
-        const button = $('[data-gen-sync]', cell);
-        if (!button) return;
-        updateCellSync(button, items.get(cell.dataset.cellKey) || null);
-      });
       if (state.lightboxOpen) updateLightboxSync(lightboxCurrent());
     }
 
@@ -3060,26 +3009,6 @@
         void submit();
       });
       on(els.sheet, 'click', (event) => {
-        const sync = event.target.closest && event.target.closest('[data-gen-sync]');
-        if (sync) {
-          event.preventDefault();
-          event.stopPropagation();
-          const cell = sync.closest('[data-gen-cell][data-cell-key]');
-          if (!cell) return;
-          const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
-          if (item) void syncItem(item);
-          return;
-        }
-        const del = event.target.closest && event.target.closest('[data-gen-del]');
-        if (del) {
-          event.preventDefault();
-          event.stopPropagation();
-          const cell = del.closest('[data-gen-cell][data-cell-key]');
-          if (!cell) return;
-          const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
-          if (item) requestDelete(item, del);
-          return;
-        }
         const cancel = event.target.closest && event.target.closest('[data-job-cancel]');
         if (cancel) {
           event.preventDefault();
@@ -3111,7 +3040,6 @@
         if (item) openLightbox(item);
       });
       on(els.sheet, 'keydown', (event) => {
-        if (event.target.closest && event.target.closest('[data-gen-del], [data-gen-sync]')) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         const cell = event.target.closest && event.target.closest('[data-gen-cell][data-cell-key]');
         if (!cell) return;

@@ -120,19 +120,22 @@
     return `${w.thumb.replace('/thumbs/', '/thumbs/sm/')} ${widthAt(480)}w, ${w.thumb} ${widthAt(960)}w`;
   }
 
-  // display numbers run 001, 002 ... over real works in list order; empty slots get none
-  let seq = 0;
-  const works = (DATA.works || []).map((w, i) => {
-    const id = String(w.id != null ? w.id : pad3(i + 1));
+  // works.js keeps appending new works at the end, so the display list is its reverse: the
+  // newest work is first in the gallery, in the viewer's prev/next order and in the first-screen
+  // preloads. Card numbers come from each work's own id, so a card's number never moves.
+  const raw = DATA.works || [];
+  const works = raw.slice().reverse().map((w, i) => {
+    const id = String(w.id != null ? w.id : pad3(raw.length - i));
+    const no = pad3(id);
     const ratio = parseRatio(w);
     // an empty frame that only previews where a future image of this ratio would sit
     if (w.slot) return { id, slot: String(w.slot), title: '', prompt: '', tags: [], ratio: ratio || DOMINANT, known: true };
     const ph = w.image ? null : placeholder(id + (w.title || ''), ratio || DOMINANT);
     return {
       id,
-      n: i + 1,
-      no: pad3(++seq),
-      title: w.title || `Untitled ${pad3(i + 1)}`,
+      n: i + 1, // position on screen, newest first; only drives the first-screen fetch priority
+      no,
+      title: w.title || `Untitled ${no}`,
       prompt: w.prompt || '',
       tags: w.tags || [],
       params: w.params || {},

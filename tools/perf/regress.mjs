@@ -190,21 +190,58 @@ try {
   })()`);
   check('no dangling i18n keys in DOM', i18nBad.length === 0, i18nBad);
 
-  // detail: original file, shot switch, work switch
+  // newest first: works.js appends new works, the page presents the list reversed
+  const order = await evaluate(`(() => {
+    const cells = [...document.querySelectorAll('#grid .cell')];
+    const num = (c) => c.querySelector('.card__num')?.textContent || '';
+    return {
+      count: cells.length,
+      first: cells[0]?.dataset.id, last: cells.at(-1)?.dataset.id,
+      firstNo: num(cells[0]), lastNo: num(cells.at(-1)),
+      dataCount: document.querySelector('[data-count]')?.textContent,
+    };
+  })()`);
+  check('gallery runs newest first with id-based numbers', Number(order.first) === WORK_COUNT && order.last === '1'
+    && order.firstNo === String(WORK_COUNT).padStart(3, '0') && order.lastNo === '001' && order.dataCount === String(WORK_COUNT), order);
+
+  // detail: original file, work switch, shot switch
   await evaluate(`document.querySelector('#grid .cell .card__open').click()`);
   await poll(`document.documentElement.classList.contains('is-locked')`, 8000);
   const detail = await evaluate(`(async () => {
     const im = document.querySelector('#v-img');
-    const full = new URL(window.GALLERY_WORKS[0].image, location.href).href;
+    const first = window.GALLERY_WORKS[window.GALLERY_WORKS.length - 1];
+    const full = new URL(first.image, location.href).href;
     const end = performance.now() + 8000;
     while (performance.now() < end) {
       if (im.complete && im.naturalWidth && im.currentSrc === full) break;
       await new Promise((r) => setTimeout(r, 20));
     }
-    return { src: im.currentSrc, nw: im.naturalWidth, nh: im.naturalHeight, want: window.GALLERY_WORKS[0].width, title: document.querySelector('#v-title').textContent };
+    return { src: im.currentSrc, nw: im.naturalWidth, nh: im.naturalHeight, want: first.width, title: document.querySelector('#v-title').textContent, no: document.querySelector('#v-no').getAttribute('aria-label') };
   })()`, true);
-  check('detail uses the original file', detail.nw === detail.want && detail.nw === 1440 && /\/images\//.test(detail.src), detail);
+  check('detail uses the original file', detail.nw === detail.want && /\/images\//.test(detail.src), detail);
+  check('detail number follows the work id', detail.no === `No.${String(WORK_COUNT).padStart(3, '0')}`, detail.no);
 
+  const titleBefore = await evaluate(`document.querySelector('#v-title').textContent`);
+  await evaluate(`document.querySelector('#v-next').click()`);
+  const nextWork = await evaluate(`(async () => {
+    const im = document.querySelector('#v-img');
+    const next = window.GALLERY_WORKS[window.GALLERY_WORKS.length - 2];
+    const full = new URL(next.image, location.href).href;
+    const end = performance.now() + 8000;
+    while (performance.now() < end) {
+      if (im.complete && im.currentSrc === full && im.naturalWidth === next.width) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return { src: im.currentSrc, nw: im.naturalWidth, want: next.width, title: document.querySelector('#v-title').textContent, no: document.querySelector('#v-no').getAttribute('aria-label') };
+  })()`, true);
+  check('next follows the display order', nextWork.title !== titleBefore && nextWork.nw === nextWork.want, nextWork);
+
+  await evaluate(`document.querySelector('#v-close').click()`);
+  await poll(`!document.documentElement.classList.contains('is-locked')`, 8000);
+
+  // a work with more than one render: works 1 and 2 are the last two in display order
+  await evaluate(`document.querySelector('#grid .cell[data-id="1"] .card__open').click()`);
+  await poll(`document.documentElement.classList.contains('is-locked')`, 8000);
   await evaluate(`document.querySelector('#v-shot-next').click()`);
   const shot = await evaluate(`(async () => {
     const im = document.querySelector('#v-img');
@@ -217,20 +254,6 @@ try {
     return { src: im.currentSrc, nw: im.naturalWidth, want: window.GALLERY_WORKS[0].shots[1].width, count: document.querySelector('#v-shot-count-num').textContent };
   })()`, true);
   check('switch render loads its original', shot.nw === shot.want && shot.count.trim() === '2 / 2', shot);
-
-  const titleBefore = await evaluate(`document.querySelector('#v-title').textContent`);
-  await evaluate(`document.querySelector('#v-next').click()`);
-  const nextWork = await evaluate(`(async () => {
-    const im = document.querySelector('#v-img');
-    const full = new URL(window.GALLERY_WORKS[1].image, location.href).href;
-    const end = performance.now() + 8000;
-    while (performance.now() < end) {
-      if (im.complete && im.currentSrc === full && im.naturalWidth === window.GALLERY_WORKS[1].width) break;
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    return { src: im.currentSrc, nw: im.naturalWidth, want: window.GALLERY_WORKS[1].width, title: document.querySelector('#v-title').textContent };
-  })()`, true);
-  check('switch work loads its original', nextWork.title !== titleBefore && nextWork.nw === nextWork.want, nextWork);
 
   await evaluate(`document.querySelector('#v-close').click()`);
   await poll(`!document.documentElement.classList.contains('is-locked')`, 8000);

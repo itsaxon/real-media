@@ -255,6 +255,31 @@ try {
   })()`, true);
   check('switch render loads its original', shot.nw === shot.want && shot.count.trim() === '2 / 2', shot);
 
+  // wheel zoom: over the picture the wheel scales it about the cursor, a drag pans it,
+  // and wheeling back out fits it again
+  const zoomPoint = await evaluate(`(() => { const r = document.querySelector('#v-frame').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+  const matrix = `(() => {
+    const t = getComputedStyle(document.querySelector('#v-img')).transform;
+    const m = t && t !== 'none' ? new DOMMatrixReadOnly(t) : new DOMMatrixReadOnly();
+    return { scale: +m.a.toFixed(3), x: +m.e.toFixed(1), y: +m.f.toFixed(1), raw: t, cls: document.querySelector('#v-frame').className };
+  })()`;
+  await S('Input.dispatchMouseEvent', { type: 'mouseWheel', x: zoomPoint.x, y: zoomPoint.y, deltaX: 0, deltaY: -240 });
+  await sleep(150);
+  const zoomedIn = await evaluate(matrix);
+  check('wheel over the picture zooms it in', zoomedIn.scale > 1.2 && /is-zoomed/.test(zoomedIn.cls), zoomedIn);
+
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: zoomPoint.x, y: zoomPoint.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: zoomPoint.x - 60, y: zoomPoint.y, button: 'left' });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: zoomPoint.x - 60, y: zoomPoint.y, button: 'left', clickCount: 1 });
+  await sleep(120);
+  const panned = await evaluate(matrix);
+  check('dragging pans the zoomed picture', Math.abs(panned.x) > 8, panned);
+
+  await S('Input.dispatchMouseEvent', { type: 'mouseWheel', x: zoomPoint.x, y: zoomPoint.y, deltaX: 0, deltaY: 900 });
+  await sleep(150);
+  const zoomedOut = await evaluate(matrix);
+  check('wheel back out fits the picture again', Math.abs(zoomedOut.scale - 1) < .01 && !/is-zoomed/.test(zoomedOut.cls) && !zoomedOut.x && !zoomedOut.y, zoomedOut);
+
   await evaluate(`document.querySelector('#v-close').click()`);
   await poll(`!document.documentElement.classList.contains('is-locked')`, 8000);
 

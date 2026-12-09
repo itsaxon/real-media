@@ -750,7 +750,99 @@
     if (!c) return;
     const s = shotsOf(c.w)[vShot] || shotsOf(c.w)[0];
     fitFrame(c.w, vRef ? undefined : s.ratio);
+    zoomReset();
   }
+
+  /* ---------- wheel zoom on the stage ---------- */
+  // The wheel zooms the picture about the cursor and a drag pans it once it is
+  // bigger than the frame. Only the <img> is transformed: the frame keeps its
+  // own FLIP animations (open/close/work switch) untouched, and the frame's
+  // overflow clips the enlarged picture to the shot's own outline.
+  const ZMIN = 1, ZMAX = 6;
+  const zoom = { s: 1, x: 0, y: 0 };
+  let zoomDrag = null;
+
+  function zoomPaint() {
+    const on = zoom.s > ZMIN + .001;
+    vImg.style.transform = on ? `translate3d(${zoom.x}px, ${zoom.y}px, 0) scale(${zoom.s})` : '';
+    frame.classList.toggle('is-zoomed', on);
+  }
+  function zoomClampPan() {
+    zoom.x = clamp(zoom.x, -(frame.clientWidth * (zoom.s - 1)) / 2, (frame.clientWidth * (zoom.s - 1)) / 2);
+    zoom.y = clamp(zoom.y, -(frame.clientHeight * (zoom.s - 1)) / 2, (frame.clientHeight * (zoom.s - 1)) / 2);
+  }
+  function zoomReset() {
+    zoomDrag = null;
+    frame.classList.remove('is-dragging');
+    if (zoom.s === ZMIN && !zoom.x && !zoom.y) { zoomPaint(); return; }
+    zoom.s = ZMIN;
+    zoom.x = 0;
+    zoom.y = 0;
+    zoomPaint();
+  }
+  // scale by `factor` around the point under the cursor, so that point stays put
+  function zoomAt(clientX, clientY, factor) {
+    const r = frame.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const px = clientX - (r.left + r.width / 2);
+    const py = clientY - (r.top + r.height / 2);
+    const next = clamp(zoom.s * factor, ZMIN, ZMAX);
+    if (Math.abs(next - zoom.s) < 1e-4) return;
+    const k = next / zoom.s;
+    zoom.x = px - (px - zoom.x) * k;
+    zoom.y = py - (py - zoom.y) * k;
+    zoom.s = next;
+    if (zoom.s <= ZMIN + .001) { zoom.s = ZMIN; zoom.x = 0; zoom.y = 0; }
+    zoomClampPan();
+    zoomPaint();
+  }
+  const zoomed = () => zoom.s > ZMIN + .001;
+  // the image can only be dragged while it overflows the frame
+  const zoomDraggable = () => zoomed() && (frame.clientWidth * (zoom.s - 1) > 1 || frame.clientHeight * (zoom.s - 1) > 1);
+
+  stage.addEventListener('wheel', (e) => {
+    if (!vOpen || vClosing || vBusy || vShotBusy || !vImg.naturalWidth) return;
+    // a horizontal-only trackpad swipe is navigation, not a zoom
+    if (!e.deltaY && e.deltaX) return;
+    const r = frame.getBoundingClientRect();
+    const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    // outside the picture the wheel stays a scroll until the picture is zoomed,
+    // so the panel and the page keep working as they always did
+    if (!over && !zoomed()) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (stage.clientHeight || 480) : 1;
+    const delta = clamp(e.deltaY * unit, -240, 240);
+    zoomAt(e.clientX, e.clientY, Math.exp(-delta * 0.0016));
+  }, { passive: false });
+
+  frame.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !zoomDraggable()) return;
+    e.preventDefault();
+    zoomDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: zoom.x, oy: zoom.y };
+    if (frame.setPointerCapture) frame.setPointerCapture(e.pointerId);
+    frame.classList.add('is-dragging');
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!zoomDrag || e.pointerId !== zoomDrag.id) return;
+    zoom.x = zoomDrag.ox + (e.clientX - zoomDrag.x);
+    zoom.y = zoomDrag.oy + (e.clientY - zoomDrag.y);
+    zoomClampPan();
+    zoomPaint();
+  });
+  const endZoomDrag = (e) => {
+    if (!zoomDrag || e.pointerId !== zoomDrag.id) return;
+    zoomDrag = null;
+    frame.classList.remove('is-dragging');
+    if (e.type === 'pointercancel') zoomReset();
+  };
+  frame.addEventListener('pointerup', endZoomDrag);
+  frame.addEventListener('pointercancel', endZoomDrag);
+  // a double click zooms in under the cursor and a second one fits it again
+  frame.addEventListener('dblclick', (e) => {
+    if (!vOpen || vClosing || vBusy || vShotBusy) return;
+    if (zoomed()) zoomReset();
+    else zoomAt(e.clientX, e.clientY, 2.5);
+  });
   if ('ResizeObserver' in window) {
     new ResizeObserver(() => { if (vOpen && !vClosing) fitCurrent(); }).observe(stage);
   }
@@ -866,6 +958,7 @@
     const w = c.w;
     const shot = shotsOf(w)[vShot] || shotsOf(w)[0];
     vRef = false;
+    zoomReset();
     const t = $('.ref__thumb', vBody);
     if (t) t.setAttribute('aria-pressed', 'false');
     // the copy the card already has on screen is decoded and ready, so the zoom starts with a picture
@@ -962,6 +1055,7 @@
     cancelAnims(vImg);
     await settle(vImg.animate([{ opacity: 1 }, { opacity: .22 }], { duration: REDUCE ? 1 : 120, easing: 'ease', fill: 'forwards' }), 120);
     vShot = next;
+    zoomReset();
     vImg.src = shot.full || shot.thumb;
     vImg.alt = `${c.w.title} · ${tx('shotLabel', { n: next + 1, total: shots.length })}`;
     fitFrame(c.w, shot.ratio);
@@ -1048,6 +1142,7 @@
     if (!vOpen || vClosing) return;
     vClosing = true;
     vShotToken++;
+    zoomReset();
     const c = current();
     cancelAnims(frame);
     cancelAnims(vImg);
@@ -1102,6 +1197,7 @@
     vBusy = true;
     vShot = 0;
     vShotToken++;
+    zoomReset();
     vList.forEach((x) => x.el.classList.remove('is-source'));
     cancelAnims(frame);
     cancelAnims(vImg);
@@ -1149,6 +1245,7 @@
     const c = current();
     if (!c || !c.w.ref || vBusy || on === vRef) return;
     vBusy = true;
+    zoomReset();
     cancelAnims(frame);
     const a = frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REDUCE ? 1 : 180, easing: 'ease', fill: 'forwards' });
     await settle(a, 180);

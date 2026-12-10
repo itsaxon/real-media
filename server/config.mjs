@@ -67,6 +67,48 @@ const ARK_40_SIZES = {
   '4K': [['1:1', 4096, 4096], ['4:3', 4704, 3520], ['3:4', 3520, 4704], ['16:9', 5504, 3040], ['9:16', 3040, 5504]],
 };
 
+// OpenAI GPT Image 2 / 2.5 / 2.6 sizing rules (verified 2026-12-10):
+// both sides divisible by 16, ratio within 1:3..3:1, total pixels 655,360..8,294,400,
+// max edge 3,840. Standard presets (1024x1024, 1024x1536, 1536x1024) + arbitrary 16px multiples.
+const OPENAI_GPT_IMAGE_SIZES = {
+  '1K': [
+    ['9:16', 864, 1536],
+    ['2:3', 1024, 1536],
+    ['3:4', 864, 1152],
+    ['1:1', 1024, 1024],
+    ['4:3', 1152, 864],
+    ['3:2', 1536, 1024],
+    ['16:9', 1536, 864],
+  ],
+  '1.5K': [
+    ['9:16', 1152, 2048],
+    ['2:3', 1280, 1920],
+    ['3:4', 1344, 1792],
+    ['1:1', 1536, 1536],
+    ['4:3', 1792, 1344],
+    ['3:2', 1920, 1280],
+    ['16:9', 2048, 1152],
+  ],
+  '2K': [
+    ['9:16', 1440, 2560],
+    ['2:3', 1536, 2304],
+    ['3:4', 1728, 2304],
+    ['1:1', 2048, 2048],
+    ['4:3', 2304, 1728],
+    ['3:2', 2304, 1536],
+    ['16:9', 2560, 1440],
+  ],
+  '4K': [
+    ['9:16', 2160, 3840],
+    ['2:3', 2304, 3456],
+    ['3:4', 2400, 3200],
+    ['1:1', 2880, 2880],
+    ['4:3', 3200, 2400],
+    ['3:2', 3456, 2304],
+    ['16:9', 3840, 2160],
+  ],
+};
+
 function sizes(table) {
   const out = [];
   for (const [tier, rows] of Object.entries(table)) {
@@ -131,6 +173,22 @@ function builtinProviders() {
         model('doubao-seedream-4-0-260415', 'SEEDREAM 4.0', sizes(ARK_40_SIZES), {
           unitPriceCny: 0.20,
         }),
+      ],
+    },
+    {
+      id: 'openai',
+      label: 'OpenAI',
+      billing: 'metered',
+      envVar: 'OPEN_AI_API_KEY',
+      protocol: 'openai-images',
+      baseUrl: 'https://api.openai.com/v1',
+      editable: false,
+      models: [
+        model('gpt-image-2.6-sunburst', 'GPT IMAGE 2.6 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES)),
+        model('gpt-image-2.6-flare', 'GPT IMAGE 2.6 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES)),
+        model('gpt-image-2.5-sunburst', 'GPT IMAGE 2.5 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES)),
+        model('gpt-image-2.5-flare', 'GPT IMAGE 2.5 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES)),
+        model('gpt-image-2', 'GPT IMAGE 2', sizes(OPENAI_GPT_IMAGE_SIZES)),
       ],
     },
   ];

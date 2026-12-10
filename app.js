@@ -887,7 +887,7 @@
   // per label. Plain paragraphs (no known label) pass through untouched.
   const SEC_LABELS = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮肤', '姿态', '服装', '面料质感', '光线', '构图', '相机参数', '画面质感', '环境']
     .sort((a, b) => b.length - a.length);
-  const SEC_RE = new RegExp(`(${SEC_LABELS.join('|')})[：:]`, 'g');
+  const SEC_RE = new RegExp(`(?<![\\u4e00-\\u9fffA-Za-z0-9])(${SEC_LABELS.join('|')})[：:]`, 'g');
   function promptSections(text) {
     const secs = [];
     String(text || '').split(/\n{2,}/).forEach((block) => {

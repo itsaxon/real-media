@@ -49,7 +49,7 @@ const PROMPT_ORDER = ['场景', '人物', '妆容', '表情', '身材', '腹部'
 const PROMPT_ALIAS = { 环境: '场景' };
 const PROMPT_LABELS = Array.from(new Set([...PROMPT_ORDER, ...Object.keys(PROMPT_ALIAS)]))
   .sort((a, b) => b.length - a.length);
-const PROMPT_LABEL_RE = new RegExp(`(${PROMPT_LABELS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[：:]`, 'g');
+const PROMPT_LABEL_RE = new RegExp(`(?<![\\u4e00-\\u9fffA-Za-z0-9])(${PROMPT_LABELS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[：:]`, 'g');
 
 function normalizePromptText(value) {
   return String(value || '')

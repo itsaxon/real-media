@@ -517,6 +517,7 @@
     let dbClosed = false;
     let mounted = true;
     let failureSeq = 0;
+    let jobSeq = 0;
     let gripDrag = null;
     let promptWarnAt = 0;
     const deletedKeys = new Set();
@@ -1088,13 +1089,39 @@
         els.keystate.dataset.state = provider ? (provider.keyPresent ? 'on' : 'off') : 'off';
       }
       if (els.drawerKey) {
-        const led = $('.gen-led', els.drawerKey);
-        if (led) led.className = `gen-led gen-led--${(provider && provider.keyPresent) ? 'on' : 'off'}`;
-        const label = $('[data-gen-key-label]', els.drawerKey);
-        if (label) {
-          const on = !!(provider && provider.keyPresent);
-          label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
-          setText(label, tx(on ? 'genKeyOn' : 'genKeyOff'));
+        if (state.providers.length > 1) {
+          els.drawerKey.classList.add('gen-drawer__key--list');
+          els.drawerKey.textContent = '';
+          state.providers.forEach((item) => {
+            const on = !!item.keyPresent;
+            const row = document.createElement('div');
+            row.className = 'gen-drawer__keyrow';
+            row.dataset.state = on ? 'on' : 'off';
+            if (provider && item.id === provider.id) row.dataset.active = 'true';
+            const led = document.createElement('i');
+            led.className = `gen-led gen-led--${on ? 'on' : 'off'}`;
+            led.setAttribute('aria-hidden', 'true');
+            const env = document.createElement('span');
+            env.className = 'gen-drawer__keyenv mono';
+            env.textContent = item.envVar || item.label || item.id;
+            const label = document.createElement('span');
+            label.className = 'gen-drawer__keyst mono';
+            if (provider && item.id === provider.id) label.dataset.genKeyLabel = '';
+            label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
+            label.textContent = tx(on ? 'genKeyOn' : 'genKeyOff');
+            row.append(led, env, label);
+            els.drawerKey.appendChild(row);
+          });
+        } else {
+          els.drawerKey.classList.remove('gen-drawer__key--list');
+          const led = $('.gen-led', els.drawerKey);
+          if (led) led.className = `gen-led gen-led--${(provider && provider.keyPresent) ? 'on' : 'off'}`;
+          const label = $('[data-gen-key-label]', els.drawerKey);
+          if (label) {
+            const on = !!(provider && provider.keyPresent);
+            label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
+            setText(label, tx(on ? 'genKeyOn' : 'genKeyOff'));
+          }
         }
         els.drawerKey.dataset.state = (provider && provider.keyPresent) ? 'on' : 'off';
       }
@@ -1110,7 +1137,7 @@
       if (!menu) return;
       const provider = currentProvider();
       menu.textContent = '';
-      if (!provider) {
+      if (!state.providers.length || !provider) {
         state.modelId = null;
         setText(els.modelName, '—');
         return;
@@ -1118,14 +1145,31 @@
       if (!provider.models.some((model) => model.id === state.modelId)) {
         state.modelId = provider.models[0] ? provider.models[0].id : null;
       }
-      provider.models.forEach((model) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'gen-pick__opt gen-model__opt';
-        button.dataset.genModel = model.id;
-        button.setAttribute('aria-pressed', String(model.id === state.modelId));
-        button.textContent = modelText(model);
-        menu.appendChild(button);
+      const multiProvider = state.providers.length > 1;
+      state.providers.forEach((entry) => {
+        if (!entry.models.length) return;
+        if (multiProvider) {
+          const heading = document.createElement('div');
+          heading.className = 'gen-model__group mono';
+          heading.dataset.key = entry.keyPresent ? 'on' : 'off';
+          const dot = document.createElement('i');
+          dot.className = `gen-led gen-led--${entry.keyPresent ? 'on' : 'off'}`;
+          dot.setAttribute('aria-hidden', 'true');
+          const name = document.createElement('span');
+          name.textContent = entry.label || entry.id;
+          heading.append(dot, name);
+          menu.appendChild(heading);
+        }
+        entry.models.forEach((model) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'gen-pick__opt gen-model__opt';
+          button.dataset.genProvider = entry.id;
+          button.dataset.genModel = model.id;
+          button.setAttribute('aria-pressed', String(entry.id === state.providerId && model.id === state.modelId));
+          button.textContent = modelText(model);
+          menu.appendChild(button);
+        });
       });
       setText(els.modelName, modelText(currentModel()));
       if (els.modelChip) {
@@ -1310,6 +1354,12 @@
       els.status.dataset.state = counts.running ? 'running' : (counts.queued ? 'queued' : 'idle');
     }
 
+    function compareJobsNewestFirst(a, b) {
+      const timeDiff = (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0);
+      if (timeDiff !== 0) return timeDiff;
+      return (Number(b.seq) || 0) - (Number(a.seq) || 0);
+    }
+
     function renderJobs() {
       const box = els.jobs;
       if (!box) return;
@@ -1317,7 +1367,7 @@
       const scrollLeft = list.scrollLeft;
       list.textContent = '';
       box.hidden = !state.jobs.length;
-      state.jobs.forEach((job) => {
+      state.jobs.slice().sort(compareJobsNewestFirst).forEach((job) => {
         const row = document.createElement('div');
         row.className = 'gen-job';
         row.dataset.jobId = job.id;
@@ -1350,7 +1400,7 @@
     function sheetEntries() {
       const jobs = state.jobs
         .slice()
-        .sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0))
+        .sort(compareJobsNewestFirst)
         .map((job) => ({
           kind: 'job',
           key: `job:${job.id}`,
@@ -2196,6 +2246,8 @@
       state.lastError = null;
       state.lastErrorDetail = null;
       const cancelEpoch = state.cancelEpoch;
+      const startedAt = Date.now();
+      const seq = ++jobSeq;
       try {
         const data = await api('/api/generate', { method: 'POST', body: requestPayload });
         if (!data || !data.jobId) throw { code: 'PROVIDER_ERROR' };
@@ -2204,7 +2256,8 @@
           payload: requestPayload,
           ratio,
           tier,
-          startedAt: Date.now(),
+          startedAt,
+          seq,
           job: null,
           failures: 0,
           timer: 0,
@@ -2214,12 +2267,12 @@
           void api(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: 'POST' }).catch(() => null);
           return;
         }
+        state.jobs.unshift(job);
+        state.jobs.sort(compareJobsNewestFirst);
         if (!mounted) {
-          state.jobs.push(job);
           persistJobs();
           return;
         }
-        state.jobs.push(job);
         renderSheet();
         renderJobs();
         startTick();
@@ -2369,6 +2422,7 @@
         safeSession(JOB_KEY, null);
         return false;
       }
+      state.jobs.sort(compareJobsNewestFirst);
       persistJobs();
       renderSheet();
       renderJobs();
@@ -2380,23 +2434,30 @@
     }
 
     function modelMatch(reference) {
-      const raw = String(reference || '');
+      const raw = String(reference || '').trim();
       if (!raw) return null;
+      const upper = raw.toUpperCase();
       for (const provider of state.providers) {
         for (const model of provider.models) {
           if (model.id === raw
             || raw === `${provider.id}:${model.id}`
             || raw.endsWith(`::${model.id}`)
             || raw.endsWith(`/${model.id}`)
-            || model.label === raw) {
+            || model.label === raw
+            || String(model.label || '').toUpperCase() === upper) {
             return { provider, model };
           }
         }
       }
       const tail = raw.split(/[:/]/).pop();
-      if (!tail || tail === raw) return null;
+      if (tail && tail !== raw) {
+        for (const provider of state.providers) {
+          const model = provider.models.find((item) => item.id === tail);
+          if (model) return { provider, model };
+        }
+      }
       for (const provider of state.providers) {
-        const model = provider.models.find((item) => item.id === tail);
+        const model = provider.models.find((item) => String(item.label || '').toUpperCase().startsWith(upper));
         if (model) return { provider, model };
       }
       return null;
@@ -2905,6 +2966,7 @@
         const btn = event.target.closest && event.target.closest('[data-gen-model]');
         if (!btn) return;
         event.preventDefault();
+        if (btn.dataset.genProvider) state.providerId = btn.dataset.genProvider;
         state.modelId = btn.dataset.genModel;
         renderModelSelect();
         syncModel();

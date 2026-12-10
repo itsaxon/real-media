@@ -27,6 +27,7 @@ Keys are read by the local proxy from environment variables. They are never sent
 | Provider | Billing | Environment variable |
 | --- | --- | --- |
 | Volcengine Ark (火山方舟) | Pay-as-you-go | `ARK_API_KEY` |
+| OpenAI (GPT Image) | Pay-as-you-go | `OPEN_AI_API_KEY` |
 
 Windows PowerShell:
 
@@ -200,6 +201,7 @@ npm start
 | 提供商 | 计费 | 环境变量 |
 | --- | --- | --- |
 | 火山方舟 | 按量付费 | `ARK_API_KEY` |
+| OpenAI（GPT Image） | 按量付费 | `OPEN_AI_API_KEY` |
 
 PowerShell：
 

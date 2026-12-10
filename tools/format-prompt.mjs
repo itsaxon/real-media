@@ -38,7 +38,7 @@ const ORDER = ['场景', '人物', '妆容', '表情', '身材', '腹部', '皮�
 const ALIAS = { 环境: '场景' };
 const LABELS = Array.from(new Set([...ORDER, ...Object.keys(ALIAS)]))
   .sort((a, b) => b.length - a.length);
-const LABEL_RE = new RegExp(`(${LABELS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[：:]`, 'g');
+const LABEL_RE = new RegExp(`(?<![\\u4e00-\\u9fffA-Za-z0-9])(${LABELS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[：:]`, 'g');
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const nonspace = (s) => String(s).replace(/\s+/g, '');

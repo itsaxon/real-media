@@ -88,7 +88,7 @@ async function probeOpenAi(provider, apiKey) {
     return;
   }
   throw mapProbeStatus(response.status, provider, apiKey)
-    || new ApiError('PROVIDER_ERROR', `自定义提供商未通过连通性检查（HTTP ${response.status}）。`, 502);
+    || new ApiError('PROVIDER_ERROR', `${provider.label || 'OpenAI'} 未通过连通性检查（HTTP ${response.status}）。`, 502);
 }
 
 /**

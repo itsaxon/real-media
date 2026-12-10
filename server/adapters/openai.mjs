@@ -1,19 +1,20 @@
 /**
- * OpenAI Images-compatible adapter for custom providers
- * (protocol: "openai-images").
+ * OpenAI Images adapter (protocol: "openai-images"), used by both the built-in
+ * OpenAI GPT Image provider and custom OpenAI-compatible gateways.
  *
- * Shape follows the public OpenAI Images API, checked on 2026-12-04:
+ * Verified against https://developers.openai.com/api/docs/guides/image-generation
+ * on 2026-12-10:
  *   POST {baseUrl}/images/generations
  *   Authorization: Bearer $ENV_VAR
- *   {model, prompt, n, size:"<w>x<h>", response_format:"b64_json"}
- *   response: data[].b64_json | data[].url, usage
- *   https://platform.openai.com/docs/api-reference/images/create
+ *   GPT Image models (gpt-image-*):
+ *     {model, prompt, n:1, size:"<w>x<h>", output_format:"png"}
+ *     Always returns data[].b64_json; legacy `response_format` is NOT supported.
+ *   Other OpenAI-compatible gateways:
+ *     {model, prompt, n:1, size:"<w>x<h>", response_format:"b64_json"}
  *
- * Compatible gateways differ. The optional negative_prompt / seed fields are
- * only sent when the provider's model catalogue declares support for them.
- * `watermark` is never sent: custom OpenAI-compatible gateways are not
- * guaranteed to accept the Ark watermark extension. `count` is implemented
- * as independent n=1 requests so the server always owns each image's bytes.
+ * Optional negative_prompt / seed fields are only sent when the model declares
+ * support for them. `count` runs as independent n=1 requests so the server owns
+ * each image's bytes.
  */
 import { LIMITS, unitPriceForSize } from '../config.mjs';
 import {
@@ -21,9 +22,14 @@ import {
   mapLimit, parseDataUrl, redact, roundCny, seedForIndex, sleep, sniffImageMime,
 } from '../util.mjs';
 
-const REQUEST_CONCURRENCY = 2;
+const REQUEST_CONCURRENCY = 4;
+
+function providerName(provider) {
+  return provider?.label || 'OpenAI';
+}
 
 function mapOpenAiError(status, payload, provider, apiKey) {
+  const name = providerName(provider);
   const raw = payload?.error && typeof payload.error === 'object' ? payload.error : (payload || {});
   const rawCode = String(raw?.code || raw?.type || '');
   const rawMessage = String(raw?.message || '');
@@ -31,26 +37,26 @@ function mapOpenAiError(status, payload, provider, apiKey) {
   const detail = redact(rawMessage || rawCode || `HTTP ${status}`, [apiKey, provider.envVar]);
 
   if (/quota|balance|billing|insufficient|欠费|余额|额度/.test(haystack)) {
-    return new ApiError('QUOTA_EXCEEDED', '自定义提供商额度不足，请检查账户余额或套餐。', 402);
+    return new ApiError('QUOTA_EXCEEDED', `${name} 额度不足，请检查账户余额或套餐。`, 402);
   }
   if (status === 401 || status === 403
     || /invalid.?api.?key|unauthor|authenticat|accessdenied|鉴权/.test(haystack)) {
-    return new ApiError('AUTH_FAILED', `自定义提供商鉴权失败，请检查环境变量 ${provider.envVar}。`, 401);
+    return new ApiError('AUTH_FAILED', `${name} 鉴权失败，请检查环境变量 ${provider.envVar}。`, 401);
   }
   if (status === 429 || /rate.?limit|throttl|too.?many.?request/.test(haystack)) {
-    return new ApiError('RATE_LIMITED', '自定义提供商请求过于频繁，请稍后再试。', 429);
+    return new ApiError('RATE_LIMITED', `${name} 请求过于频繁，请稍后再试。`, 429);
   }
   if (/moderation|safety|sensitive|policy|blocked|unsafe|审核|违规/.test(haystack)) {
-    return new ApiError('CONTENT_BLOCKED', '提示词或生成结果被自定义提供商内容审核拦截，请修改后重试。', 422);
+    return new ApiError('CONTENT_BLOCKED', `提示词或生成结果被 ${name} 内容审核拦截，请修改后重试。`, 422);
   }
   if (/timeout|timed.?out|超时/.test(haystack)) {
-    return new ApiError('TIMEOUT', '自定义提供商生成超时，请稍后重试。', 504);
+    return new ApiError('TIMEOUT', `${name} 生成超时，请稍后重试。`, 504);
   }
   if (status === 400 || status === 404 || status === 422
     || /invalid|bad.?request|not.?found/.test(haystack)) {
-    return new ApiError('BAD_REQUEST', `自定义提供商拒绝了本次参数：${detail}`, 400);
+    return new ApiError('BAD_REQUEST', `${name} 拒绝了本次参数：${detail}`, 400);
   }
-  return new ApiError('PROVIDER_ERROR', `自定义提供商返回错误：${detail}`, 502);
+  return new ApiError('PROVIDER_ERROR', `${name} 返回错误：${detail}`, 502);
 }
 
 function mergeUsage(usages) {
@@ -92,7 +98,7 @@ async function postGeneration(endpoint, body, ctx, provider) {
     }
     return response.json || {};
   }
-  throw new ApiError('RATE_LIMITED', '自定义提供商持续限流，请稍后再试。', 429);
+  throw new ApiError('RATE_LIMITED', `${providerName(provider)} 持续限流，请稍后再试。`, 429);
 }
 
 export async function generateOpenAi({ provider, model, params, ctx }) {
@@ -100,6 +106,8 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
     prompt, negative, width, height, count, seed,
   } = params;
   const endpoint = joinUrl(provider.baseUrl, '/images/generations');
+  const isGptImage = /^gpt-image-/i.test(model.id);
+  const name = providerName(provider);
   const indices = Array.from({ length: count }, (_, i) => i);
   let completed = 0;
 
@@ -110,8 +118,13 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
       prompt,
       n: 1,
       size: `${width}x${height}`,
-      response_format: 'b64_json',
     };
+    if (isGptImage) {
+      // GPT Image models always return b64_json and reject legacy response_format.
+      body.output_format = 'png';
+    } else {
+      body.response_format = 'b64_json';
+    }
     if (model.supportsNegative && negative) body.negative_prompt = negative;
     const callSeed = seedForIndex(seed, index);
     if (model.supportsSeed && callSeed !== null) body.seed = callSeed;
@@ -121,7 +134,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
     const json = await postGeneration(endpoint, body, ctx, provider);
     const data = Array.isArray(json.data) ? json.data : [];
     if (!data.length) {
-      throw new ApiError('PROVIDER_ERROR', '自定义提供商没有返回图片数据。', 502);
+      throw new ApiError('PROVIDER_ERROR', `${name} 没有返回图片数据。`, 502);
     }
     const images = [];
     for (const item of data) {
@@ -156,7 +169,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
       images.push({ buffer, mime, width: size.width, height: size.height });
     }
     if (!images.length) {
-      throw new ApiError('PROVIDER_ERROR', '自定义提供商返回的图片无法解析。', 502);
+      throw new ApiError('PROVIDER_ERROR', `${name} 返回的图片无法解析。`, 502);
     }
     completed += 1;
     ctx.setProgress(0.15 + (0.7 * completed) / count);

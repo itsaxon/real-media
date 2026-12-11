@@ -25,6 +25,9 @@
   const MAX_ACTIVE_JOBS = 6;
   const MIN_SHEET_CELLS = 21;
   const MAX_PROMPT = 8000;
+  const MAX_REF_IMAGES = 4;
+  const MAX_REF_BYTES = 8 * 1024 * 1024;
+  const MAX_REF_EDGE = 2048;
   // Contact-sheet cells can reach ~220 CSS px and are viewed at dpr 2, so a
   // 360px thumb was being upscaled. 1280px covers the cell at any dpr.
   const THUMB_MAX_EDGE = 1280;
@@ -73,11 +76,16 @@
     promptPaste: 'gen-prompt-paste',
     promptClear: 'gen-prompt-clear',
     promptFromWork: 'gen-prompt-from-work',
+    refDock: 'gen-ref-dock',
+    refList: 'gen-ref-list',
+    refClear: 'gen-ref-clear',
+    refInput: 'gen-ref-input',
     grip: 'gen-grip',
     negativeWrap: 'gen-negative-wrap',
     negative: 'gen-negative',
     ratio: 'gen-ratio',
     tier: 'gen-tier',
+    quality: 'gen-quality',
     sizeReadout: 'gen-size-readout',
     count: 'gen-count',
     countMinus: 'gen-count-minus',
@@ -104,6 +112,7 @@
     lbDownload: 'gen-lb-download',
     lbCopy: 'gen-lb-copy',
     lbFill: 'gen-lb-fill',
+    lbUseRef: 'gen-lb-use-ref',
     lbAgain: 'gen-lb-again',
     lbPrev: 'gen-lb-prev',
     lbNext: 'gen-lb-next',
@@ -333,6 +342,8 @@
       label: String(model.label || id),
       async: !!model.async,
       supportsNegative: !!model.supportsNegative,
+      qualities: Array.isArray(model.qualities) ? model.qualities.map(String).filter(Boolean) : [],
+      defaultQuality: model.defaultQuality ? String(model.defaultQuality) : null,
       sizes: (Array.isArray(model.sizes) ? model.sizes : []).map(normalizeSize).filter(Boolean),
       unitPriceCny: model.unitPriceCny == null || !Number.isFinite(Number(model.unitPriceCny))
         ? null
@@ -518,6 +529,7 @@
     let mounted = true;
     let failureSeq = 0;
     let jobSeq = 0;
+    let refSeq = 0;
     let gripDrag = null;
     let promptWarnAt = 0;
     const deletedKeys = new Set();
@@ -530,6 +542,7 @@
       modelId: prefs.modelId || null,
       ratio: prefs.ratio || null,
       tier: prefs.tier || null,
+      quality: prefs.quality || null,
       width: null,
       height: null,
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
@@ -537,6 +550,7 @@
       promptDefaultHeight: 0,
       advancedOpen: false,
       jobs: [],
+      refImages: [],
       launching: 0,
       cancelEpoch: 0,
       results: [],
@@ -630,6 +644,7 @@
           modelId: state.modelId,
           ratio: state.ratio,
           tier: state.tier,
+          quality: state.quality || prefs.quality || null,
           count: state.count,
         };
         Object.assign(prefs, data);
@@ -843,10 +858,196 @@
     }
 
     function onPromptPaste(event) {
+      const items = event.clipboardData && event.clipboardData.items
+        ? Array.from(event.clipboardData.items)
+        : [];
+      const imageFiles = items
+        .filter((item) => item && item.kind === 'file' && String(item.type || '').startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+      if (imageFiles.length) {
+        event.preventDefault();
+        void addReferenceFiles(imageFiles);
+        return;
+      }
       const data = event.clipboardData ? event.clipboardData.getData('text') : '';
       if (data && inputLengthAfter(data, event) > MAX_PROMPT) {
         event.preventDefault();
         warnPromptLimit();
+      }
+    }
+
+    function readBlobAsDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('read failed'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function encodeReferenceBlob(blob) {
+      if (!blob || !blob.size) return null;
+      const mime = String(blob.type || '').toLowerCase();
+      const nativeOk = (mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/webp')
+        && blob.size <= MAX_REF_BYTES;
+      if (nativeOk) {
+        const dataUrl = await readBlobAsDataUrl(blob);
+        if (dataUrl.startsWith('data:image/')) return dataUrl;
+      }
+      if (!('createImageBitmap' in window)) {
+        const dataUrl = await readBlobAsDataUrl(blob);
+        return dataUrl.startsWith('data:image/') ? dataUrl : null;
+      }
+      const bitmap = await createImageBitmap(blob);
+      try {
+        const scale = Math.min(1, MAX_REF_EDGE / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        return canvas.toDataURL('image/jpeg', 0.92);
+      } finally {
+        if (bitmap.close) bitmap.close();
+      }
+    }
+
+    function makeRefIcon() {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'gen-refslot__ico');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', '3.5');
+      rect.setAttribute('y', '4.5');
+      rect.setAttribute('width', '17');
+      rect.setAttribute('height', '15');
+      rect.setAttribute('rx', '1.5');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', '9');
+      dot.setAttribute('cy', '9.5');
+      dot.setAttribute('r', '1.35');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M4.5 16.5l4.5-4.5 3.4 3.4 2.6-2.6 4.5 4.2');
+      svg.append(rect, dot, path);
+      return svg;
+    }
+
+    function renderRefStrip() {
+      const items = state.refImages;
+      if (els.refClear) els.refClear.hidden = !items.length;
+      if (!els.refList) return;
+      els.refList.dataset.refCount = String(items.length);
+      els.refList.textContent = '';
+      if (!items.length) {
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = 'gen-refslot';
+        slot.dataset.refAddMore = '1';
+        slot.setAttribute('aria-label', tx('genRefAdd'));
+        const lbl = document.createElement('span');
+        lbl.className = 'gen-refslot__lbl mono';
+        lbl.dataset.i18n = 'genRefImage';
+        lbl.textContent = tx('genRefImage');
+        slot.append(makeRefIcon(), lbl);
+        els.refList.appendChild(slot);
+        return;
+      }
+      items.forEach((item, index) => {
+        const box = document.createElement('div');
+        box.className = 'gen-refthumb';
+        const img = document.createElement('img');
+        img.src = item.dataUrl;
+        img.alt = item.name || `${tx('genRefImage')} ${index + 1}`;
+        img.draggable = false;
+        const tag = document.createElement('span');
+        tag.className = 'gen-refthumb__tag mono';
+        tag.textContent = `R${index + 1}`;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'gen-refthumb__rm';
+        rm.dataset.refRemove = String(item.id);
+        rm.setAttribute('aria-label', tx('genRefRemove'));
+        rm.textContent = '×';
+        box.append(img, tag, rm);
+        els.refList.appendChild(box);
+      });
+      if (items.length < MAX_REF_IMAGES) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'gen-refslot gen-refslot--more';
+        addBtn.dataset.refAddMore = '1';
+        addBtn.setAttribute('aria-label', tx('genRefAdd'));
+        const plus = document.createElement('span');
+        plus.className = 'gen-refslot__plus mono';
+        plus.textContent = '+';
+        const count = document.createElement('span');
+        count.className = 'gen-refslot__lbl mono';
+        count.textContent = `${items.length}/${MAX_REF_IMAGES}`;
+        addBtn.append(plus, count);
+        els.refList.appendChild(addBtn);
+      }
+    }
+
+    async function addReferenceFiles(fileList) {
+      const files = Array.from(fileList || []).filter((file) => file && String(file.type || '').startsWith('image/'));
+      if (!files.length) return;
+      let hitLimit = false;
+      for (const file of files) {
+        if (state.refImages.length >= MAX_REF_IMAGES) {
+          hitLimit = true;
+          break;
+        }
+        try {
+          const dataUrl = await encodeReferenceBlob(file);
+          if (!mounted || !dataUrl) continue;
+          state.refImages.push({
+            id: ++refSeq,
+            dataUrl,
+            name: String(file.name || ''),
+          });
+        } catch (_) {
+          toast(errText('BAD_REQUEST'), true);
+        }
+      }
+      if (!mounted) return;
+      if (hitLimit) toast(tx('genRefMax'), true);
+      renderRefStrip();
+      syncPromptHeight(false);
+    }
+
+    async function useItemAsReference(item) {
+      if (!item) return;
+      if (state.refImages.length >= MAX_REF_IMAGES) {
+        toast(tx('genRefMax'), true);
+        return;
+      }
+      const src = String(item.url || item.thumbSrc || '');
+      if (!src) return;
+      try {
+        let res = await fetch(src, { cache: 'no-store' });
+        if (!res.ok && item.thumbSrc && src !== item.thumbSrc) {
+          res = await fetch(item.thumbSrc, { cache: 'no-store' });
+        }
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        const dataUrl = await encodeReferenceBlob(blob);
+        if (!mounted || !dataUrl) throw new Error('encode failed');
+        state.refImages.push({
+          id: ++refSeq,
+          dataUrl,
+          name: String(item.modelLabel || 'ref'),
+        });
+        renderRefStrip();
+        syncPromptHeight(false);
+        closeLightbox();
+      } catch (_) {
+        toast(errText('PROVIDER_ERROR'), true);
       }
     }
 
@@ -972,7 +1173,7 @@
     }
 
     function closeOtherChips(except) {
-      [els.modelChip, els.ratio, els.tier, els.advancedToggle, els.refs].forEach((el) => {
+      [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle, els.refs].forEach((el) => {
         if (el && el !== except) closeChip(el);
       });
     }
@@ -1039,6 +1240,36 @@
       });
     }
 
+    function renderQualityChoice(model) {
+      if (!els.quality) return;
+      const qualities = model && Array.isArray(model.qualities) ? model.qualities : [];
+      if (!qualities.length) {
+        els.quality.hidden = true;
+        closeChip(els.quality);
+        state.quality = null;
+        return;
+      }
+      els.quality.hidden = false;
+      if (!qualities.includes(state.quality)) {
+        if (qualities.includes(prefs.quality)) state.quality = prefs.quality;
+        else if (model.defaultQuality && qualities.includes(model.defaultQuality)) state.quality = model.defaultQuality;
+        else state.quality = qualities[0];
+      }
+      const menu = $('.gen-chip__menu', els.quality) || els.quality;
+      menu.textContent = '';
+      qualities.forEach((value) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-quality', value);
+        btn.className = 'gen-pick__opt';
+        btn.setAttribute('aria-pressed', String(value === state.quality));
+        btn.textContent = value.toUpperCase();
+        menu.appendChild(btn);
+      });
+      const qualityValue = $('.gen-chip__v', els.quality);
+      if (qualityValue) setText(qualityValue, String(state.quality || '—').toUpperCase());
+    }
+
     function renderChoices() {
       const model = currentModel();
       const sizes = model ? model.sizes : [];
@@ -1056,6 +1287,7 @@
       const tierValue = $('.gen-chip__v', els.tier);
       if (ratioValue) setText(ratioValue, state.ratio || '—');
       if (tierValue) setText(tierValue, state.tier || '—');
+      renderQualityChoice(model);
       updateSize();
     }
 
@@ -1271,6 +1503,14 @@
       if (gripDrag) endGripDrag();
     }
 
+    function stripRefImages(payload) {
+      if (!payload || typeof payload !== 'object') return payload;
+      if (!Object.prototype.hasOwnProperty.call(payload, 'images')) return payload;
+      const copy = Object.assign({}, payload);
+      delete copy.images;
+      return copy;
+    }
+
     function persistJobs() {
       if (!state.jobs.length) {
         safeSession(JOB_KEY, null);
@@ -1278,7 +1518,7 @@
       }
       const jobs = state.jobs.slice(0, MAX_ACTIVE_JOBS).map((job) => ({
         jobId: job.id,
-        payload: job.payload,
+        payload: stripRefImages(job.payload),
         startedAt: job.startedAt,
         ratio: job.ratio,
         tier: job.tier,
@@ -1935,6 +2175,9 @@
       if (els.lbDelete) {
         els.lbDelete.disabled = !item;
       }
+      if (els.lbUseRef) {
+        els.lbUseRef.disabled = !(item && (item.url || item.thumbSrc));
+      }
       updateLightboxSync(item);
       const many = state.lightboxItems.length > 1;
       if (els.lbPrev) els.lbPrev.disabled = !many;
@@ -1983,6 +2226,7 @@
         aspect: item.ratio,
         width: item.width,
         height: item.height,
+        quality: item.payload && item.payload.quality ? item.payload.quality : null,
         count: item.count,
       });
     }
@@ -2054,6 +2298,7 @@
       state.lastError = null;
       state.lastErrorDetail = null;
       renderSheet();
+      renderRefStrip();
       renderJobs();
       void loadSpend();
       void saveResults(results);
@@ -2084,6 +2329,7 @@
       state.failures = state.failures.slice(0, HISTORY_MAX);
       toast(errText(code), true);
       renderSheet();
+      renderRefStrip();
       renderJobs();
       void loadSpend();
     }
@@ -2147,7 +2393,7 @@
         mime: result.mime || '',
         costCny: result.costCny == null ? null : Number(result.costCny),
         elapsedMs: Number(result.elapsedMs) || 0,
-        payload: result.payload || null,
+        payload: stripRefImages(result.payload) || null,
         thumb: thumbs[index] || null,
       }));
       let rows = await historyAddMany(records);
@@ -2221,6 +2467,13 @@
         count: payload.count,
       };
       if (payload.negative) clean.negative = payload.negative;
+      if (payload.quality) clean.quality = String(payload.quality);
+      if (Array.isArray(payload.images) && payload.images.length) {
+        const refs = payload.images
+          .filter((item) => typeof item === 'string' && item.startsWith('data:image/'))
+          .slice(0, MAX_REF_IMAGES);
+        if (refs.length) clean.images = refs;
+      }
       return clean;
     }
 
@@ -2312,6 +2565,12 @@
       if (model.supportsNegative && els.negative && els.negative.value.trim()) {
         payload.negative = els.negative.value.trim();
       }
+      if (Array.isArray(model.qualities) && model.qualities.length && state.quality) {
+        payload.quality = state.quality;
+      }
+      if (state.refImages.length) {
+        payload.images = state.refImages.map((item) => item.dataUrl);
+      }
       return payload;
     }
 
@@ -2362,6 +2621,7 @@
       state.jobs = state.jobs.filter((item) => item !== job);
       persistJobs();
       renderSheet();
+      renderRefStrip();
       renderJobs();
       try {
         await api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
@@ -2378,6 +2638,7 @@
       jobs.forEach((job) => stopJob(job, true));
       persistJobs();
       renderSheet();
+      renderRefStrip();
       renderJobs();
       await Promise.all(jobs.map((job) => api(
         `/api/jobs/${encodeURIComponent(job.id)}/cancel`,
@@ -2425,6 +2686,7 @@
       state.jobs.sort(compareJobsNewestFirst);
       persistJobs();
       renderSheet();
+      renderRefStrip();
       renderJobs();
       startTick();
       state.jobs.forEach((job) => {
@@ -2475,6 +2737,7 @@
       }
       if (detail.negative && els.negative) els.negative.value = detail.negative;
       if (detail.aspect || detail.ratio) state.ratio = String(detail.aspect || detail.ratio);
+      if (detail.quality) state.quality = String(detail.quality).toLowerCase();
       if (detail.width && detail.height) {
         const model = currentModel();
         const exact = model && model.sizes.find((size) => size.width === Number(detail.width)
@@ -2837,6 +3100,8 @@
       state.lastErrorDetail = null;
       state.results = [];
       state.failures = [];
+      state.refImages = [];
+      renderRefStrip();
       closeLightbox();
       setAdvanced(false);
       renderSheet();
@@ -2988,6 +3253,56 @@
         if (window.RealMedia && typeof window.RealMedia.go === 'function') window.RealMedia.go('prompt');
         else location.hash = '#prompt';
       });
+      on(els.refInput, 'change', () => {
+        if (els.refInput && els.refInput.files && els.refInput.files.length) {
+          void addReferenceFiles(els.refInput.files);
+        }
+        if (els.refInput) els.refInput.value = '';
+      });
+      on(els.refClear, 'click', () => {
+        if (!state.refImages.length) return;
+        state.refImages = [];
+        renderRefStrip();
+        syncPromptHeight(false);
+      });
+      on(els.refList, 'click', (event) => {
+        const rm = event.target.closest && event.target.closest('[data-ref-remove]');
+        if (rm) {
+          const id = Number(rm.dataset.refRemove);
+          state.refImages = state.refImages.filter((item) => item.id !== id);
+          renderRefStrip();
+          syncPromptHeight(false);
+          return;
+        }
+        const addMore = event.target.closest && event.target.closest('[data-ref-add-more]');
+        if (addMore) {
+          if (state.refImages.length >= MAX_REF_IMAGES) {
+            toast(tx('genRefMax'), true);
+            return;
+          }
+          if (els.refInput) els.refInput.click();
+        }
+      });
+      on(els.composer, 'dragover', (event) => {
+        const dt = event.dataTransfer;
+        if (!dt || !Array.from(dt.types || []).includes('Files')) return;
+        event.preventDefault();
+        if (els.composer) els.composer.dataset.dragOver = 'true';
+      });
+      on(els.composer, 'dragleave', (event) => {
+        if (!els.composer) return;
+        if (event.relatedTarget && els.composer.contains(event.relatedTarget)) return;
+        delete els.composer.dataset.dragOver;
+      });
+      on(els.composer, 'drop', (event) => {
+        if (els.composer) delete els.composer.dataset.dragOver;
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || !files.length) return;
+        const images = Array.from(files).filter((file) => String(file.type || '').startsWith('image/'));
+        if (!images.length) return;
+        event.preventDefault();
+        void addReferenceFiles(images);
+      });
       on(els.grip, 'pointerdown', startGripDrag, { passive: false });
       on(els.grip, 'pointermove', moveGripDrag, { passive: false });
       on(window, 'pointerup', endGripDrag);
@@ -3010,10 +3325,10 @@
           setAdvanced(!!els.advancedToggle.open);
         }
       });
-      [els.modelChip, els.ratio, els.tier, els.advancedToggle, els.refs].forEach(bindChipDismiss);
+      [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle, els.refs].forEach(bindChipDismiss);
       on(document, 'pointerdown', (event) => {
         const target = event.target;
-        [els.modelChip, els.ratio, els.tier, els.advancedToggle, els.refs].forEach((el) => {
+        [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle, els.refs].forEach((el) => {
           if (el && el.tagName === 'DETAILS' && el.open && !el.contains(target)) closeChip(el);
         });
         if (els.advancedToggle && els.advancedToggle.tagName !== 'DETAILS' && state.advancedOpen) {
@@ -3047,6 +3362,14 @@
         renderChoices();
         savePrefs();
         if (els.tier && els.tier.tagName === 'DETAILS') els.tier.open = false;
+      });
+      on(els.quality, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-quality]');
+        if (!btn || btn.disabled) return;
+        state.quality = btn.dataset.quality;
+        renderChoices();
+        savePrefs();
+        if (els.quality && els.quality.tagName === 'DETAILS') els.quality.open = false;
       });
       on(els.count, 'change', () => {
         state.count = clamp(Math.round(Number(els.count.value)) || 1, 1, COUNT_MAX);
@@ -3133,6 +3456,7 @@
         closeLightbox();
         fillItem(item);
       });
+      on(els.lbUseRef, 'click', () => void useItemAsReference(lightboxCurrent()));
       on(els.lbAgain, 'click', () => againFromItem(lightboxCurrent()));
       on(els.lbSync, 'click', () => void syncItem(lightboxCurrent()));
       on(els.lbDelete, 'click', (event) => {
@@ -3222,6 +3546,7 @@
         syncGripAria();
         renderDrawer();
         renderRefs();
+        renderRefStrip();
         renderSheet();
         renderJobs();
         applySpend(state.spend);

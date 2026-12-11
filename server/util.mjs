@@ -163,12 +163,13 @@ export async function fetchJson(url, {
     controller.abort();
   }, timeoutMs);
   try {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetch(url, {
       method,
       headers,
       body: body === undefined
         ? undefined
-        : (typeof body === 'string' ? body : JSON.stringify(body)),
+        : (isFormData || typeof body === 'string' ? body : JSON.stringify(body)),
       signal: controller.signal,
     });
     const text = await readTextLimited(res, maxBytes);

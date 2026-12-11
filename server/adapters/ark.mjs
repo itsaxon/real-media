@@ -125,6 +125,10 @@ export async function generateArk({ provider, model, params, ctx }) {
   const {
     prompt, width, height, count,
   } = params;
+  const refImages = Array.isArray(params.images) ? params.images : [];
+  const refDataUrls = refImages.map(
+    (ref) => `data:${String(ref.mime || 'image/png').toLowerCase()};base64,${ref.buffer.toString('base64')}`,
+  );
   const endpoint = joinUrl(provider.baseUrl, '/images/generations');
   const indices = Array.from({ length: count }, (_, i) => i);
   let completed = 0;
@@ -141,6 +145,8 @@ export async function generateArk({ provider, model, params, ctx }) {
       // must be sent explicitly; no request path can set watermark:true.
       watermark: false,
     };
+    if (refDataUrls.length === 1) body.image = refDataUrls[0];
+    else if (refDataUrls.length > 1) body.image = refDataUrls;
     // output_format is documented for 5.5 / 5.0 pro / 5.0 flash only.
     if (!/^doubao-seedream-4-0-/.test(model.id)) body.output_format = 'png';
     const json = await postGeneration(endpoint, body, ctx, provider);

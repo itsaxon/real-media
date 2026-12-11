@@ -224,7 +224,8 @@ function buildWork(workId, job, index, paths) {
   const ext = EXT_BY_MIME[image.mime] || EXT_BY_MIME[sniffImageMime(image.buffer)];
   if (!ext) throw syncFailed('原图格式不受支持，只能保存 JPEG / PNG / WebP');
   const px = `${dimensions.width} × ${dimensions.height}`;
-  const model = String(job.modelLabel || job.modelId || '').toUpperCase();
+  const rawModel = String(job.modelLabel || job.modelId || '').toUpperCase();
+  const model = /^GPT[- ]?IMAGE\b/.test(rawModel) ? 'GPT IMAGE' : rawModel;
   const imagePath = `media/prompt/images/${basename(paths.image)}`;
   const thumbPath = `media/prompt/thumbs/${basename(paths.thumb)}`;
   return {

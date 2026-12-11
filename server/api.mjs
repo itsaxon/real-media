@@ -35,7 +35,7 @@ import {
   GALLERY_SYNC_BODY_BYTES, getSyncedWorks, syncGalleryWork,
 } from './gallery.mjs';
 import {
-  ApiError, imageDownloadDisposition, json, readJsonBody, sendError,
+  ApiError, imageDownloadDisposition, json, parseDataUrl, readJsonBody, sendError, sniffImageMime,
 } from './util.mjs';
 
 function clientIp(req) {
@@ -75,8 +75,41 @@ function integerInRange(value, label, min, max) {
   return n;
 }
 
+const ALLOWED_REF_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+function parseReferenceImages(raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    throw new ApiError('BAD_REQUEST', 'images 必须是图片数组', 400);
+  }
+  if (raw.length > LIMITS.maxRefImages) {
+    throw new ApiError('BAD_REQUEST', `参考图最多上传 ${LIMITS.maxRefImages} 张`, 400);
+  }
+  const images = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (typeof item !== 'string' || !item.startsWith('data:image/')) {
+      throw new ApiError('BAD_REQUEST', `第 ${i + 1} 张参考图必须是合法的 image dataURL`, 400);
+    }
+    const parsed = parseDataUrl(item);
+    if (!parsed || !parsed.buffer.length) {
+      throw new ApiError('BAD_REQUEST', `第 ${i + 1} 张参考图内容无法解析`, 400);
+    }
+    if (parsed.buffer.length > LIMITS.maxRefImageBytes) {
+      const mb = Math.round(LIMITS.maxRefImageBytes / (1024 * 1024));
+      throw new ApiError('BAD_REQUEST', `第 ${i + 1} 张参考图超过 ${mb} MB 上限`, 400);
+    }
+    const mime = sniffImageMime(parsed.buffer);
+    if (!mime || !ALLOWED_REF_MIMES.has(mime)) {
+      throw new ApiError('BAD_REQUEST', `第 ${i + 1} 张参考图格式不受支持，仅支持 PNG / JPEG / WebP`, 400);
+    }
+    images.push({ buffer: parsed.buffer, mime });
+  }
+  return images;
+}
+
 async function handleGenerate(req, res, ip) {
-  const body = await readJsonBody(req, LIMITS.bodyBytes);
+  const body = await readJsonBody(req, LIMITS.generateBodyBytes);
   const providerId = requiredString(body.providerId, 'providerId', 64);
   const modelId = requiredString(body.modelId, 'modelId', 120);
   const { provider, model } = resolveProviderModel(providerId, modelId);
@@ -91,6 +124,25 @@ async function handleGenerate(req, res, ip) {
   const count = body.count === undefined
     ? 1
     : integerInRange(body.count, 'count', 1, LIMITS.maxImages);
+  const refImages = parseReferenceImages(body.images);
+
+  const allowedQualities = Array.isArray(model.qualities) ? model.qualities : [];
+  let quality = null;
+  if (allowedQualities.length) {
+    if (body.quality !== undefined && body.quality !== null && body.quality !== '') {
+      const requested = requiredString(body.quality, 'quality', 32).toLowerCase();
+      if (!allowedQualities.includes(requested)) {
+        throw new ApiError(
+          'BAD_REQUEST',
+          `${model.label} 不支持质量档位 ${requested}；可选：${allowedQualities.join(' / ')}`,
+          400,
+        );
+      }
+      quality = requested;
+    } else {
+      quality = model.defaultQuality || allowedQualities[0];
+    }
+  }
 
   if (model.sizes.length && !model.sizes.some((s) => s.width === width && s.height === height)) {
     const examples = model.sizes.slice(0, 4)
@@ -138,6 +190,8 @@ async function handleGenerate(req, res, ip) {
     width,
     height,
     count,
+    quality,
+    images: refImages,
     seed: model.supportsSeed ? seed : null,
   };
   const estimatedCost = estimateCost(provider, model, width, height, count);

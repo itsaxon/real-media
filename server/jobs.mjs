@@ -206,7 +206,8 @@ export function enqueueJob({
     tier: sizeEntry?.tier || '',
     // Kept for gallery sync: the original prompt and display name are not part
     // of the public job payload, and they must survive until the user syncs.
-    params: { ...params },
+    // Reference image buffers are not retained on job metadata once execution ends.
+    params: { ...params, images: undefined, refCount: Array.isArray(params.images) ? params.images.length : 0 },
     modelLabel: model.label,
     providerLabel: provider.label,
     // Server-generated base seed for internal records (never sent to Ark).

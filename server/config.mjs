@@ -20,13 +20,16 @@ export const CONFIG_PATH = join(PROJECT_ROOT, 'providers.local.json');
 
 export const LIMITS = {
   bodyBytes: 256 * 1024,
+  generateBodyBytes: 32 * 1024 * 1024,
+  maxRefImages: 4,
+  maxRefImageBytes: 10 * 1024 * 1024,
   // Request cap only; some upstream models apply stricter limits/truncation.
   maxPromptChars: 8000,
   maxNegativeChars: 1000,
   maxImages: 4,
   minSide: 256,
   maxSide: 8192,
-  requestTimeoutMs: 120000,
+  requestTimeoutMs: 240000,
   imageDownloadTimeoutMs: 30000,
   jobTimeoutMs: 5 * 60 * 1000,
   pollStartMs: 1500,
@@ -135,12 +138,17 @@ function model(id, label, sizesList, {
   supportsNegative = false,
   supportsSeed = false,
   unitPriceCny = null,
+  qualities = [],
+  defaultQuality = null,
 } = {}) {
   return {
     id, label, async, supportsNegative, supportsSeed,
-    sizes: sizesList, unitPriceCny,
+    sizes: sizesList, unitPriceCny, qualities, defaultQuality,
   };
 }
+
+const GPT_IMAGE_25_QUALITIES = ['max', 'xhigh', 'high', 'medium', 'low', 'auto'];
+const GPT_IMAGE_20_QUALITIES = ['high', 'medium', 'low', 'auto'];
 
 // Unit prices are the default (2K) reference published by Ark on 2026-12-03.
 // GET /api/providers also exposes sizes[].unitPriceCny derived by
@@ -184,11 +192,26 @@ function builtinProviders() {
       baseUrl: 'https://api.openai.com/v1',
       editable: false,
       models: [
-        model('gpt-image-2.6-sunburst', 'GPT IMAGE 2.6 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES)),
-        model('gpt-image-2.6-flare', 'GPT IMAGE 2.6 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES)),
-        model('gpt-image-2.5-sunburst', 'GPT IMAGE 2.5 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES)),
-        model('gpt-image-2.5-flare', 'GPT IMAGE 2.5 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES)),
-        model('gpt-image-2', 'GPT IMAGE 2', sizes(OPENAI_GPT_IMAGE_SIZES)),
+        model('gpt-image-2.6-sunburst', 'GPT IMAGE 2.6 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'max',
+        }),
+        model('gpt-image-2.6-flare', 'GPT IMAGE 2.6 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'max',
+        }),
+        model('gpt-image-2.5-sunburst', 'GPT IMAGE 2.5 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'max',
+        }),
+        model('gpt-image-2.5-flare', 'GPT IMAGE 2.5 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'max',
+        }),
+        model('gpt-image-2', 'GPT IMAGE 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          qualities: GPT_IMAGE_20_QUALITIES,
+          defaultQuality: 'high',
+        }),
       ],
     },
   ];
@@ -522,6 +545,8 @@ export function publicProviders() {
       async: m.async,
       supportsNegative: m.supportsNegative,
       supportsSeed: m.supportsSeed,
+      qualities: Array.isArray(m.qualities) ? m.qualities.slice() : [],
+      defaultQuality: m.defaultQuality || null,
       sizes: m.sizes.map((s) => ({
         ratio: s.ratio,
         tier: s.tier,

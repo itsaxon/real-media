@@ -198,14 +198,30 @@
     <section class="gen-composer" id="gen-composer" aria-label="Prompt composer" data-i18n-attr="aria-label:genComposerAria">
       <div class="gen-grip" id="gen-grip" role="separator" aria-orientation="horizontal" aria-controls="gen-prompt" tabindex="0" aria-label="Resize prompt area" data-i18n-attr="aria-label:genGripAria"><span class="gen-grip__dots" aria-hidden="true"></span></div>
       <div class="gen-composer__prompt">
-        <span class="gen-promptmark mono" aria-hidden="true">&gt;</span>
-        <textarea class="gen-prompt" id="gen-prompt" data-native-scroll rows="4" maxlength="8000" spellcheck="false" placeholder="Describe the image you want…" aria-label="Prompt" data-i18n-attr="aria-label:genPrompt,placeholder:genPromptPh"></textarea>
+        <div class="gen-refdock" id="gen-ref-dock" aria-label="Reference" data-i18n-attr="aria-label:genRefImage">
+          <div class="gen-refdock__list" id="gen-ref-list" data-ref-count="0">
+            <button class="gen-refslot" type="button" data-ref-add-more="1" aria-label="Add reference image" data-i18n-attr="aria-label:genRefAdd">
+              <svg class="gen-refslot__ico" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/>
+                <circle cx="9" cy="9.5" r="1.35"/>
+                <path d="M4.5 16.5l4.5-4.5 3.4 3.4 2.6-2.6 4.5 4.2"/>
+              </svg>
+              <span class="gen-refslot__lbl mono" data-i18n="genRefImage">Reference</span>
+            </button>
+          </div>
+          <input id="gen-ref-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        </div>
+        <div class="gen-promptbox">
+          <span class="gen-promptmark mono" aria-hidden="true">&gt;</span>
+          <textarea class="gen-prompt" id="gen-prompt" data-native-scroll rows="4" maxlength="8000" spellcheck="false" placeholder="Describe the image you want…" aria-label="Prompt" data-i18n-attr="aria-label:genPrompt,placeholder:genPromptPh"></textarea>
+        </div>
       </div>
       <div class="gen-composer__meta">
         <div class="gen-tools">
           <button class="gen-tool" id="gen-prompt-paste" type="button" data-i18n="genPaste">Paste</button>
           <button class="gen-tool" id="gen-prompt-clear" type="button" data-i18n="genClearPrompt">Clear</button>
           <button class="gen-tool" id="gen-prompt-from-work" type="button" data-i18n="genFromWork">From a work</button>
+          <button class="gen-tool" id="gen-ref-clear" type="button" data-i18n="genRefClear" hidden>Clear refs</button>
         </div>
         <span class="gen-counttext mono" id="gen-prompt-count">0 / 8000</span>
       </div>
@@ -239,6 +255,11 @@
             <button class="gen-pick__opt" type="button" data-tier="2K" aria-pressed="true">2K</button>
             <button class="gen-pick__opt" type="button" data-tier="4K" aria-pressed="false">4K</button>
           </div>
+        </details>
+
+        <details class="gen-chip gen-pick" id="gen-quality" aria-label="Quality" data-i18n-attr="aria-label:genQuality" hidden>
+          <summary class="gen-chip__btn"><span class="gen-chip__k" data-i18n="genQuality">Quality</span><span class="gen-chip__v mono">MAX</span><svg class="gen-chip__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></summary>
+          <div class="gen-chip__menu" role="group" aria-label="Quality" data-native-scroll data-i18n-attr="aria-label:genQuality"></div>
         </details>
 
         <span class="gen-size mono" id="gen-size-readout" aria-live="polite">1584 × 2816</span>
@@ -310,6 +331,7 @@
               <button class="gen-lb__act gen-lb__act--primary" id="gen-lb-download" type="button" data-i18n="genDownload">Download original</button>
               <button class="gen-lb__act" id="gen-lb-copy" type="button" data-i18n="genCopyPrompt">Copy prompt</button>
               <button class="gen-lb__act" id="gen-lb-fill" type="button" data-i18n="genFill">Fill prompt</button>
+              <button class="gen-lb__act" id="gen-lb-use-ref" type="button" data-i18n="genRefUse">Use as ref</button>
               <button class="gen-lb__act" id="gen-lb-again" type="button" data-i18n="genAgain">Again</button>
               <button class="gen-lb__act gen-lb__act--sync" id="gen-lb-sync" type="button" data-i18n="genSync" aria-label="Sync to Prompt">Sync to Prompt</button>
               <button class="gen-lb__act gen-lb__act--delete" id="gen-lb-delete" type="button" aria-label="Delete" data-i18n-attr="aria-label:genDelete"><span data-i18n="genDelete">Delete</span></button>

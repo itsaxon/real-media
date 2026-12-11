@@ -72,14 +72,16 @@ function mergeUsage(usages) {
 }
 
 async function postGeneration(endpoint, body, ctx, provider) {
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = {
+    Authorization: `Bearer ${ctx.apiKey}`,
+    Accept: 'application/json',
+  };
+  if (!isFormData) headers['Content-Type'] = 'application/json';
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await fetchJson(endpoint, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${ctx.apiKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers,
       body,
       timeoutMs: ctx.requestTimeoutMs,
       signal: ctx.signal,
@@ -101,33 +103,73 @@ async function postGeneration(endpoint, body, ctx, provider) {
   throw new ApiError('RATE_LIMITED', `${providerName(provider)} 持续限流，请稍后再试。`, 429);
 }
 
+function defaultGptImageQuality(modelId) {
+  // gpt-image-2.5+ / 2.6+ support "max"; earlier gpt-image-2 / 1* cap at "high".
+  return /^gpt-image-(?:2\.[5-9]|[3-9])/i.test(modelId) ? 'max' : 'high';
+}
+
+function extForMime(mime) {
+  if (mime === 'image/jpeg') return 'jpg';
+  if (mime === 'image/webp') return 'webp';
+  return 'png';
+}
+
 export async function generateOpenAi({ provider, model, params, ctx }) {
   const {
     prompt, negative, width, height, count, seed,
   } = params;
-  const endpoint = joinUrl(provider.baseUrl, '/images/generations');
+  const refImages = Array.isArray(params.images) ? params.images : [];
+  const hasRefs = refImages.length > 0;
+  const endpoint = joinUrl(provider.baseUrl, hasRefs ? '/images/edits' : '/images/generations');
   const isGptImage = /^gpt-image-/i.test(model.id);
+  const quality = isGptImage ? (params.quality || defaultGptImageQuality(model.id)) : null;
   const name = providerName(provider);
   const indices = Array.from({ length: count }, (_, i) => i);
   let completed = 0;
 
   const batches = await mapLimit(indices, REQUEST_CONCURRENCY, async (_item, index) => {
     ctx.throwIfCancelled();
-    const body = {
-      model: model.id,
-      prompt,
-      n: 1,
-      size: `${width}x${height}`,
-    };
-    if (isGptImage) {
-      // GPT Image models always return b64_json and reject legacy response_format.
-      body.output_format = 'png';
-    } else {
-      body.response_format = 'b64_json';
-    }
-    if (model.supportsNegative && negative) body.negative_prompt = negative;
     const callSeed = seedForIndex(seed, index);
-    if (model.supportsSeed && callSeed !== null) body.seed = callSeed;
+    let body;
+    if (hasRefs) {
+      const form = new FormData();
+      form.append('model', model.id);
+      form.append('prompt', prompt);
+      form.append('n', '1');
+      form.append('size', `${width}x${height}`);
+      if (isGptImage) {
+        form.append('output_format', 'png');
+        form.append('quality', quality);
+        form.append('moderation', 'low');
+      } else {
+        form.append('response_format', 'b64_json');
+      }
+      if (model.supportsNegative && negative) form.append('negative_prompt', negative);
+      if (model.supportsSeed && callSeed !== null) form.append('seed', String(callSeed));
+      const field = isGptImage ? 'image[]' : 'image';
+      refImages.forEach((ref, refIndex) => {
+        const mime = ref.mime || 'image/png';
+        form.append(field, new Blob([ref.buffer], { type: mime }), `ref-${refIndex + 1}.${extForMime(mime)}`);
+      });
+      body = form;
+    } else {
+      body = {
+        model: model.id,
+        prompt,
+        n: 1,
+        size: `${width}x${height}`,
+      };
+      if (isGptImage) {
+        // GPT Image models always return b64_json and reject legacy response_format.
+        body.output_format = 'png';
+        body.quality = quality;
+        body.moderation = 'low';
+      } else {
+        body.response_format = 'b64_json';
+      }
+      if (model.supportsNegative && negative) body.negative_prompt = negative;
+      if (model.supportsSeed && callSeed !== null) body.seed = callSeed;
+    }
     // Custom OpenAI-compatible gateways are not guaranteed to support the
     // Ark `watermark` extension, so never send it here.
 
